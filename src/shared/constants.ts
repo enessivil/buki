@@ -136,6 +136,7 @@ export const SPECIES_MAP: Readonly<Record<FlowerSpecies, SpeciesMeta>> = Object.
 export interface ColorPaletteEntry {
   id: ColorKey;
   name: string;
+  meaning: string;
   swatch: string;
   darkPrimary: string;
   darkHighlight: string;
@@ -147,6 +148,7 @@ export const COLOR_CATALOG: readonly ColorPaletteEntry[] = [
   {
     id: 'crimson',
     name: 'Kızıl',
+    meaning: 'Tutkulu aşk',
     swatch: '#FF4B77',
     darkPrimary: '#FF4F7A',
     darkHighlight: '#FFD0DC',
@@ -156,6 +158,7 @@ export const COLOR_CATALOG: readonly ColorPaletteEntry[] = [
   {
     id: 'blush',
     name: 'Pudra',
+    meaning: 'Zarif şefkat',
     swatch: '#FF8EB8',
     darkPrimary: '#FF8EB8',
     darkHighlight: '#FFE4F0',
@@ -165,6 +168,7 @@ export const COLOR_CATALOG: readonly ColorPaletteEntry[] = [
   {
     id: 'ivory',
     name: 'Fildişi',
+    meaning: 'Saf niyet ve barışma',
     swatch: '#F8F4EC',
     darkPrimary: '#F3EEE6',
     darkHighlight: '#FFFFFF',
@@ -174,6 +178,7 @@ export const COLOR_CATALOG: readonly ColorPaletteEntry[] = [
   {
     id: 'gold',
     name: 'Altın',
+    meaning: 'Neşe ve sadık dostluk',
     swatch: '#FFCC57',
     darkPrimary: '#FFCA57',
     darkHighlight: '#FFF3C4',
@@ -183,6 +188,7 @@ export const COLOR_CATALOG: readonly ColorPaletteEntry[] = [
   {
     id: 'violet',
     name: 'Eflatun',
+    meaning: 'İlk görüşte büyü',
     swatch: '#B58CFF',
     darkPrimary: '#B58CFF',
     darkHighlight: '#ECE0FF',
@@ -192,6 +198,7 @@ export const COLOR_CATALOG: readonly ColorPaletteEntry[] = [
   {
     id: 'cyan',
     name: 'Buz Mavi',
+    meaning: 'Derin güven ve huzur',
     swatch: '#6CE3FF',
     darkPrimary: '#63DFFF',
     darkHighlight: '#D9F8FF',
@@ -201,6 +208,7 @@ export const COLOR_CATALOG: readonly ColorPaletteEntry[] = [
   {
     id: 'sunset',
     name: 'Mercan',
+    meaning: 'Heyecan ve enerji',
     swatch: '#FF8A5B',
     darkPrimary: '#FF8758',
     darkHighlight: '#FFE0CC',
@@ -210,6 +218,7 @@ export const COLOR_CATALOG: readonly ColorPaletteEntry[] = [
   {
     id: 'emerald',
     name: 'Adaçayı',
+    meaning: 'Yenilenme ve denge',
     swatch: '#6EE0B2',
     darkPrimary: '#6EE0B2',
     darkHighlight: '#D6FFF0',
@@ -470,11 +479,11 @@ export function createDefaultBouquetConfig(seed = 202604): BouquetConfig {
     version: 1,
     seed,
     flowers: [
-      { species: 'tulip', color: 'blush' },
-      { species: 'rose', color: 'crimson' },
-      { species: 'lily', color: 'ivory' },
+      { species: 'lily', color: 'crimson' },
+      { species: 'rose', color: 'blush' },
+      { species: 'tulip', color: 'sunset' },
+      { species: 'lily', color: 'blush' },
       { species: 'lavender', color: 'violet' },
-      { species: 'babysbreath', color: 'ivory' },
       { species: 'eucalyptus', color: 'emerald' },
     ],
     wrap: 'mesh',

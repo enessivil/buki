@@ -5,54 +5,62 @@ import {
   buildPetalSurface,
   buildStem,
   computeSwayWeight,
+  densityForBouquet,
   type GeometryBuilder,
 } from './helpers';
 
 const GOLDEN_ANGLE = 2.399963229728653;
 
 /**
- * Ayçiçeği (Sunflower): Wide Fibonacci phyllotaxis seed dome framed by
- * a double ring of bold pointed golden ray petals.
+ * Ayçiçeği (Sunlit Velvet Sunflower): Ultra-dense 240-point shaded Fibonacci seed dome
+ * (deep roasted cocoa center -> warm terracotta -> bright pollen rim) framed by two
+ * staggered layers of velvety pointed golden ray petals.
  */
 export function buildSunflower(
   builder: GeometryBuilder,
   placement: StemPlacement,
   rng: SeededRng,
 ): void {
-  const { base, tie, head, headBasis, color, scale, stagger, phase } = placement;
+  const { base, tie, head, headBasis, color, scale, stagger, phase, total } = placement;
+  const dens = densityForBouquet(total);
 
-  buildStem(builder, base, tie, head, color, stagger, phase, rng, 2, 1.15);
+  buildStem(builder, base, tie, head, color, stagger, phase, rng, 2, 1.18, total);
 
-  const gStart = stagger + 0.3;
+  const gStart = stagger + 0.28;
   const gEnd = Math.min(0.98, gStart + 0.44);
 
-  // Dense Fibonacci seed cushion
-  const seedCount = 96;
+  // Dense multi-zone Fibonacci seed cushion
+  const seedCount = Math.round(240 * dens);
   for (let i = 0; i < seedCount; i++) {
     const frac = i / seedCount;
-    const r = Math.sqrt(frac) * 0.148;
+    const r = Math.sqrt(frac) * 0.155;
     const a = i * GOLDEN_ANGLE + phase;
-    const domeY = Math.cos(frac * Math.PI * 0.5) * 0.048 + 0.015;
+    const domeY = Math.cos(frac * Math.PI * 0.5) * 0.056 + 0.014;
     const pt = toWorld(vec3(Math.cos(a) * r, domeY, Math.sin(a) * r), head, headBasis, scale);
+
+    const isOuterPollen = frac > 0.78;
+    const isDarkCore = frac < 0.42;
     builder.addPoint(pt, head, {
-      size: 1.45 + (1 - frac) * 0.55,
-      alpha: 0.78 + frac * 0.16,
+      size: 1.45 + (1 - frac) * 0.55 + (isOuterPollen ? 0.25 : 0),
+      alpha: 0.94,
       role: 'core',
-      color: frac > 0.72 ? 'gold' : 'sunset',
+      color: isOuterPollen ? 'gold' : 'sunset',
+      tone: isDarkCore ? 'freckle' : isOuterPollen ? 'throat' : 'anther',
+      shade: isDarkCore ? 0.58 + frac * 0.4 : 0.85 + frac * 0.35,
       growthStart: gStart,
       growthEnd: gStart + 0.24,
       sway: computeSwayWeight(pt.y, tie.y),
-      phase: phase + i * 0.11,
+      phase: phase + i * 0.08,
     });
   }
 
-  // Double ring of pointed golden ray petals
+  // Double staggered ring of velvety pointed ray petals
   const baseAngle = rng.range(0, Math.PI * 2);
   for (let layer = 0; layer < 2; layer++) {
-    const count = 14;
+    const count = 15;
     const offset = layer * (Math.PI / count);
-    const len = layer === 0 ? 0.18 : 0.21;
-    const yLift = layer === 0 ? 0.025 : 0.008;
+    const len = layer === 0 ? 0.19 : 0.22;
+    const yLift = layer === 0 ? 0.028 : 0.008;
 
     for (let i = 0; i < count; i++) {
       const theta = baseAngle + offset + (i / count) * Math.PI * 2;
@@ -72,10 +80,16 @@ export function buildSunflower(
         phase: phase + i * 0.3 + layer,
         uSteps: 2,
         vSteps: 4,
+        density: dens * 0.78,
+        throatStrength: 0.35,
+        edgeFrost: 0.42,
+        freckles: 0,
+        fuzz: 0.38,
+        veinDepth: 0.6,
         evalLocal(u, v) {
-          const r = 0.135 + v * len;
-          const width = Math.sin(Math.pow(v, 0.78) * Math.PI) * 0.036;
-          const wave = Math.sin(v * Math.PI) * 0.024 - v * v * 0.03;
+          const r = 0.14 + v * len;
+          const width = Math.sin(Math.pow(v, 0.78) * Math.PI) * 0.042;
+          const wave = Math.sin(v * Math.PI) * 0.026 - v * v * 0.032;
           return vec3(
             cosT * r + perpX * u * width,
             yLift + wave,

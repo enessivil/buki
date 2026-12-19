@@ -1,7 +1,7 @@
 import { ProceduralAudioEngine } from '../audio/synth';
 import { BouquetRenderer } from '../engine/renderer';
 import type { BouquetPayload, SealConfig } from '../shared/types';
-import { computeFloriography, parseMusicLink } from '../shared/validation';
+import { parseMusicLink } from '../shared/validation';
 import {
   buildColorfulText,
   createLiquidOrb,
@@ -30,7 +30,6 @@ export class SurpriseView {
   private readonly root: HTMLElement;
   private loves: number;
   private hasLoved = false;
-  private floriographyOpen = false;
   private noteCollapsed = false;
   private lastExportAt = 0;
   private playerHideTimer: number | null = null;
@@ -58,7 +57,6 @@ export class SurpriseView {
     // Hold bouquet dormant until recipient breaks the wax seal
     this.renderer.setGrowthImmediate(0);
 
-    const floriography = computeFloriography(payload.config.flowers);
     const parsedMusic = parseMusicLink(payload.config.musicLink);
 
     // Top controls bar
@@ -79,19 +77,6 @@ export class SurpriseView {
       [createSvgIcon(ICONS.volume, 14), 'Sessize Al'],
     );
 
-    const floriographyDrawer = el('aside', { className: 'floriography-drawer glass-panel' }, [
-      el('div', { className: 'floriography-label', text: 'Çiçeklerin Dili' }),
-      el('div', { className: 'floriography-title', text: floriography.headline }),
-      ...floriography.details.map((item) =>
-        el('div', { className: 'floriography-item' }, [
-          el('div', { className: 'dialogue-name', text: `${item.name} · ${item.meaning}` }),
-          el('div', { className: 'species-meaning', text: item.detail }),
-        ]),
-      ),
-    ]);
-    floriographyDrawer.inert = true;
-    floriographyDrawer.setAttribute('aria-hidden', 'true');
-
     const downloadPoster = (format: 'story' | 'square'): void => {
       const now = Date.now();
       if (now - this.lastExportAt < 1200) return;
@@ -101,7 +86,7 @@ export class SurpriseView {
         note: payload.note,
         recipientName: payload.recipientName,
         senderName: payload.senderName,
-        floriographyHeadline: floriography.headline,
+        floriographyHeadline: '',
       });
       if (!dataUrl) return;
       const a = document.createElement('a');
@@ -113,23 +98,6 @@ export class SurpriseView {
 
     const brandWordmark = el('span', { className: 'brand-title' });
     brandWordmark.appendChild(buildColorfulText('Buki', 'letters'));
-
-    const floriographyBtn = el(
-      'button',
-      {
-        className: 'btn btn-ghost btn-sm',
-        type: 'button',
-        onClick: () => {
-          this.floriographyOpen = !this.floriographyOpen;
-          floriographyDrawer.classList.toggle('is-open', this.floriographyOpen);
-          floriographyDrawer.inert = !this.floriographyOpen;
-          floriographyDrawer.setAttribute('aria-hidden', String(!this.floriographyOpen));
-          floriographyBtn.setAttribute('aria-expanded', String(this.floriographyOpen));
-        },
-      },
-      [createSvgIcon(ICONS.sparkle, 14), 'Çiçeklerin dili'],
-    );
-    floriographyBtn.setAttribute('aria-expanded', 'false');
 
     const topbar = el('header', { className: 'surprise-topbar' }, [
       brandWordmark,
@@ -147,7 +115,6 @@ export class SurpriseView {
           },
           [createSvgIcon(ICONS.refresh, 14), 'Tekrar büyüt'],
         ),
-        floriographyBtn,
         el(
           'button',
           {
@@ -376,7 +343,6 @@ export class SurpriseView {
 
     const shell = el('div', { className: 'surprise-shell' }, [
       topbar,
-      floriographyDrawer,
       el('div', { className: 'surprise-middle' }, [this.zoomControls.element]),
       el('div', { className: 'surprise-bottom' }, [
         noteCard,

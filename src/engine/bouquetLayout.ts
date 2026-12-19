@@ -41,13 +41,13 @@ export function buildBouquetGeometry(config: BouquetConfig): BouquetSceneGeometr
   heroIndices.forEach((origIndex, rank) => {
     const stem = flowers[origIndex]!;
     const frac = heroCount <= 1 ? 0 : rank / (heroCount - 1);
-    const spread = heroCount <= 1 ? 0 : Math.sqrt((rank + 0.35) / heroCount) * 0.64;
+    const spread = heroCount <= 1 ? 0 : Math.sqrt((rank + 0.35) / heroCount) * 0.7;
     const angle = rank * GOLDEN_ANGLE + rng.range(-0.18, 0.18);
 
     const headX = Math.cos(angle) * spread;
-    const headZ = Math.sin(angle) * spread * 0.86;
+    const headZ = Math.sin(angle) * spread * 0.82;
     // Slight dome crown: center stems stand prouder, outer stems frame softly lower
-    const crownDrop = spread * spread * 0.62;
+    const crownDrop = spread * spread * 0.56;
     const headY = 0.66 - crownDrop + rng.range(-0.07, 0.08);
 
     const head = vec3(headX, headY, headZ);
@@ -57,9 +57,9 @@ export function buildBouquetGeometry(config: BouquetConfig): BouquetSceneGeometr
     const base = vec3(-headX * 0.24 + rng.signed() * 0.025, -1.04 + rng.range(-0.04, 0.03), -headZ * 0.24);
 
     const stemDir = normalize3(sub3(head, tie));
-    // Tilt bloom slightly outward & gently toward viewer (+Z) so front silhouette looks sculptural
+    // Tilt bloom gracefully outward & toward viewer (+Z) so throats, freckles & stamens face forward
     const bloomUp = normalize3(
-      vec3(stemDir.x * 1.15, Math.max(0.45, stemDir.y), stemDir.z * 1.15 + 0.14),
+      vec3(stemDir.x * 1.18, Math.max(0.42, stemDir.y * 0.88), stemDir.z * 1.12 + 0.38),
     );
 
     const scaleBase = total <= 3 ? 1.18 : total <= 7 ? 1.06 : 0.96;
@@ -156,6 +156,7 @@ export function buildBouquetGeometry(config: BouquetConfig): BouquetSceneGeometr
   return {
     points: builder.points,
     segments: builder.segments,
+    quads: builder.quads,
     flowerHeads,
     tiePoint: TIE_POINT,
     ribbonTagAnchor: vec3(0.18, TIE_POINT.y - 0.16, 0.24),
@@ -210,8 +211,8 @@ function buildWrapCone(
         const pDiag = rowB[nextC]!;
 
         builder.addSegment(pA, pB, TIE_POINT, {
-          width: 0.62,
-          alpha: lerp(0.14, 0.28, v),
+          width: 0.56,
+          alpha: lerp(0.09, 0.2, v),
           role: 'wrap',
           color: accentColor,
           growthStart: 0.06,
@@ -224,8 +225,8 @@ function buildWrapCone(
         // Diagonal tulle cross-hatching on upper half
         if (r >= 2) {
           builder.addSegment(pA, pDiag, TIE_POINT, {
-            width: 0.5,
-            alpha: 0.16,
+            width: 0.46,
+            alpha: 0.11,
             role: 'wrap',
             color: accentColor,
             growthStart: 0.1,
@@ -238,8 +239,8 @@ function buildWrapCone(
 
         if (r === rings - 1) {
           builder.addSegment(pB, pDiag, TIE_POINT, {
-            width: 0.85,
-            alpha: 0.42,
+            width: 0.72,
+            alpha: 0.28,
             role: 'wrap',
             color: accentColor,
             growthStart: 0.16,

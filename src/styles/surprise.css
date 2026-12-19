@@ -260,31 +260,6 @@
   font-size: 16px;
 }
 
-.floriography-drawer {
-  position: fixed;
-  top: 70px;
-  right: 20px;
-  z-index: 30;
-  width: min(340px, calc(100vw - 32px));
-  max-height: 60vh;
-  max-height: 60dvh;
-  overflow-y: auto;
-  border-radius: var(--radius-lg);
-  padding: 16px;
-  background: var(--sheet-bg);
-  transform-origin: top right;
-  opacity: 0;
-  transform: scale(0.95) translateY(-6px);
-  pointer-events: none;
-  transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
-}
-
-.floriography-drawer.is-open {
-  opacity: 1;
-  transform: scale(1) translateY(0);
-  pointer-events: auto;
-}
-
 .collapsible-grid {
   display: grid;
   grid-template-rows: 1fr;
@@ -301,15 +276,6 @@
 .collapsible-grid-inner {
   overflow: hidden;
   min-height: 0;
-}
-
-.floriography-item {
-  padding: 8px 0;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.floriography-item:last-child {
-  border-bottom: none;
 }
 
 @keyframes sealPulse {
@@ -366,14 +332,5 @@
   .seal-curtain.is-opening {
     transform: none;
     filter: none;
-  }
-
-  .floriography-drawer {
-    transform: none;
-    transition: opacity 180ms ease;
-  }
-
-  .floriography-drawer.is-open {
-    transform: none;
   }
 }

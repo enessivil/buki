@@ -69,8 +69,9 @@ describe('3D botanical engine math & geometry', () => {
         wrap: wrap.id,
       };
       const scene = buildBouquetGeometry(config);
-      expect(scene.points.length).toBeGreaterThan(400);
-      expect(scene.segments.length).toBeGreaterThan(300);
+      expect(scene.points.length).toBeGreaterThan(4000);
+      expect(scene.segments.length).toBeGreaterThan(150);
+      expect(scene.quads.length).toBeGreaterThan(200);
       expect(scene.flowerHeads.length).toBe(allFlowers.length);
       for (const head of scene.flowerHeads) {
         expect(Number.isFinite(head.x)).toBe(true);
@@ -81,6 +82,9 @@ describe('3D botanical engine math & geometry', () => {
         expect(Number.isFinite(pt.x)).toBe(true);
         expect(Number.isFinite(pt.y)).toBe(true);
         expect(Number.isFinite(pt.z)).toBe(true);
+        if (pt.shade !== undefined) {
+          expect(Number.isFinite(pt.shade)).toBe(true);
+        }
       }
       for (const seg of scene.segments) {
         expect(Number.isFinite(seg.ax)).toBe(true);

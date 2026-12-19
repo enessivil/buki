@@ -45,7 +45,7 @@ import { createZoomControls, type ZoomControlsHandle } from './zoomControls';
 const DRAFT_STORAGE_KEY = 'buki_workshop_draft_v1';
 
 type SheetId = 'flowers' | 'decorate' | 'atmosphere' | 'note';
-type FlowerSubtab = 'stems' | 'recipes';
+type FlowerSubtab = 'stems' | 'recipes' | 'guide';
 
 export interface WorkshopViewOptions {
   container: HTMLElement;
@@ -571,10 +571,21 @@ export class WorkshopView {
         el('button', {
           className: `sheet-subtab ${this.flowerSubtab === 'recipes' ? 'is-active' : ''}`,
           type: 'button',
-          text: `Hazır tarifler (${BOUQUET_RECIPES.length})`,
+          text: `Tarifler (${BOUQUET_RECIPES.length})`,
           onClick: () => {
             if (this.flowerSubtab === 'recipes') return;
             this.flowerSubtab = 'recipes';
+            this.renderActiveSheet();
+            this.animateSheetSwap();
+          },
+        }),
+        el('button', {
+          className: `sheet-subtab ${this.flowerSubtab === 'guide' ? 'is-active' : ''}`,
+          type: 'button',
+          text: 'Anlam rehberi',
+          onClick: () => {
+            if (this.flowerSubtab === 'guide') return;
+            this.flowerSubtab = 'guide';
             this.renderActiveSheet();
             this.animateSheetSwap();
           },
@@ -584,8 +595,10 @@ export class WorkshopView {
 
       if (this.flowerSubtab === 'stems') {
         this.renderFlowersStems();
-      } else {
+      } else if (this.flowerSubtab === 'recipes') {
         this.renderFlowersRecipes();
+      } else {
+        this.renderFloriographyGuide();
       }
       return;
     }
@@ -638,10 +651,14 @@ export class WorkshopView {
           {
             className: 'flower-pill',
             type: 'button',
-            title: sp.meaning,
+            title: `${sp.name}: ${sp.meaning}`,
             onClick: () => this.addFlower(sp.id),
           },
-          [dot, el('span', { text: sp.name })],
+          [
+            dot,
+            el('span', { text: sp.name }),
+            el('span', { className: 'flower-pill-sub', text: sp.shortTag }),
+          ],
         ),
       );
     }
@@ -759,6 +776,68 @@ export class WorkshopView {
         text: 'Tek dokunuşla kurulum, ardından istediğin gibi dal ekleyip değiştirebilirsin.',
       }),
       strip,
+    );
+  }
+
+  private renderFloriographyGuide(): void {
+    const floriography = computeFloriography(this.config.flowers);
+
+    const summaryHeadline = el('div', { className: 'floriography-inline' });
+    summaryHeadline.appendChild(buildColorfulText(floriography.headline, 'words'));
+
+    const speciesGrid = el('div', { className: 'guide-grid' });
+    for (const sp of SPECIES_CATALOG) {
+      const dot = el('span', { className: 'flower-pill-dot' });
+      dot.style.background = COLOR_MAP[sp.defaultColor].swatch;
+      speciesGrid.appendChild(
+        el(
+          'button',
+          {
+            className: 'guide-item',
+            type: 'button',
+            title: `${sp.name} eklemek için dokun`,
+            onClick: () => {
+              this.addFlower(sp.id);
+              showToast(`${sp.name} eklendi (${sp.shortTag}).`);
+            },
+          },
+          [
+            el('div', { className: 'guide-item-head' }, [
+              dot,
+              el('span', { className: 'guide-item-name', text: sp.name }),
+              el('span', { className: 'guide-item-tag', text: sp.meaning }),
+            ]),
+            el('span', { className: 'guide-item-detail', text: sp.floriographyDetail }),
+          ],
+        ),
+      );
+    }
+
+    const colorStrip = el('div', { className: 'guide-colors' });
+    for (const c of COLOR_CATALOG) {
+      const dot = el('span', { className: 'stem-dot' });
+      dot.style.background = c.swatch;
+      colorStrip.appendChild(
+        el('div', { className: 'guide-color-chip' }, [
+          dot,
+          el('span', { className: 'guide-color-name', text: c.name }),
+          el('span', { className: 'guide-color-meaning', text: c.meaning }),
+        ]),
+      );
+    }
+
+    this.sheetBodyEl.replaceChildren(
+      el('div', { className: 'guide-summary' }, [
+        el('span', {
+          className: 'tray-note',
+          text: 'Gönderene özel ipucu (alıcı ekranında gizlidir): Şu anki buketin mesajı',
+        }),
+        summaryHeadline,
+      ]),
+      el('span', { className: 'tray-label', text: 'Çiçeklerin dili (eklemek için dokun)' }),
+      speciesGrid,
+      el('span', { className: 'tray-label', text: 'Renklerin dili' }),
+      colorStrip,
     );
   }
 
