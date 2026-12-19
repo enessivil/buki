@@ -1,0 +1,547 @@
+.workshop-shell {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  display: grid;
+  grid-template-columns: 1fr 404px;
+  grid-template-rows: auto 1fr;
+  padding: 16px;
+  gap: 14px;
+  z-index: 10;
+}
+
+.workshop-topbar {
+  grid-column: 1 / 2;
+  grid-row: 1 / 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  pointer-events: none;
+}
+
+.workshop-topbar > * {
+  pointer-events: auto;
+}
+
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+}
+
+.brand-title {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.brand-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tone-switch {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  gap: 2px;
+}
+
+.tone-btn {
+  padding: 6px 11px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.tone-btn.is-active {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+/* Floating Florist Dialogue Bubble */
+.stage-hud {
+  grid-column: 1 / 2;
+  grid-row: 2 / 3;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: 10px;
+  pointer-events: none;
+  padding-bottom: 4px;
+}
+
+.draw-floating-bar {
+  pointer-events: auto;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-pill);
+  flex-wrap: wrap;
+}
+
+.dialogue-card {
+  pointer-events: auto;
+  max-width: 440px;
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.dialogue-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.dialogue-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.dialogue-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.dialogue-tag {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.dialogue-text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.48;
+  color: var(--text-primary);
+  min-height: 2.8em;
+}
+
+.stage-hint {
+  pointer-events: auto;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-glass);
+  border: 1px solid var(--border-subtle);
+}
+
+/* Right Artisan Studio Panel */
+.studio-panel {
+  grid-column: 2 / 3;
+  grid-row: 1 / 3;
+  pointer-events: auto;
+  border-radius: var(--radius-lg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-height: calc(100dvh - 32px);
+}
+
+.studio-drawer-handle {
+  display: none;
+}
+
+.studio-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  padding: 10px 10px 8px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.studio-tab {
+  padding: 8px 4px;
+  border-radius: var(--radius-sm);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.studio-tab:hover {
+  background: var(--surface-chip);
+}
+
+.studio-tab.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.studio-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  scrollbar-width: thin;
+}
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.swatch-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.swatch-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.28);
+}
+
+[data-theme='paper'] .swatch-btn {
+  box-shadow: inset 0 0 0 1.5px rgba(36, 28, 22, 0.32);
+}
+
+.swatch-btn.is-active {
+  border-color: var(--text-primary);
+  transform: scale(1.12);
+}
+
+.species-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.species-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-chip);
+  border: 1px solid var(--border-subtle);
+  text-align: left;
+}
+
+.species-card:hover {
+  background: var(--surface-chip-hover);
+  border-color: var(--border-strong);
+}
+
+.species-card-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.species-meaning {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.species-plus {
+  font-size: 12px;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.stem-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.stem-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  background: var(--surface-chip);
+  border: 1px solid var(--border-subtle);
+}
+
+.stem-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.stem-remove {
+  font-size: 13px;
+  line-height: 1;
+  opacity: 0.65;
+  padding: 0 2px;
+}
+
+.stem-remove:hover {
+  opacity: 1;
+  color: var(--danger);
+}
+
+.floriography-box {
+  padding: 11px 13px;
+  border-radius: var(--radius-md);
+  background: var(--eco-soft);
+  border: 1px solid var(--border-subtle);
+}
+
+.floriography-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--eco);
+  margin-bottom: 3px;
+}
+
+.floriography-title {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.recipe-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.recipe-card {
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-chip);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.recipe-card:hover {
+  background: var(--surface-chip-hover);
+  border-color: var(--accent);
+}
+
+.recipe-name {
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+
+.recipe-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.option-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+}
+
+.option-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+
+.option-pill {
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--surface-chip);
+  border: 1px solid var(--border-subtle);
+  text-align: center;
+}
+
+.option-pill:hover {
+  background: var(--surface-chip-hover);
+}
+
+.option-pill.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.text-input,
+.text-area {
+  width: 100%;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-chip);
+  padding: 10px 12px;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.text-area {
+  resize: vertical;
+  min-height: 92px;
+  line-height: 1.5;
+}
+
+.input-hint {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.input-hint.is-ok {
+  color: var(--eco);
+}
+
+.input-hint.is-err {
+  color: var(--danger);
+}
+
+.inline-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.inline-row > .text-input {
+  flex: 1;
+}
+
+.studio-footer {
+  padding: 12px 14px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  gap: 8px;
+}
+
+.studio-footer .btn-primary {
+  flex: 1;
+}
+
+/* Mobile Responsive Bottom Drawer */
+@media (max-width: 960px) {
+  .workshop-shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr auto;
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .workshop-topbar {
+    grid-column: 1 / 2;
+    grid-row: 1 / 2;
+  }
+
+  .brand-sub {
+    display: none;
+  }
+
+  .stage-hud {
+    grid-column: 1 / 2;
+    grid-row: 2 / 3;
+    padding-bottom: 0;
+  }
+
+  .dialogue-card {
+    max-width: 100%;
+    padding: 10px 12px;
+  }
+
+  .dialogue-text {
+    font-size: 12.5px;
+    min-height: 1.8em;
+  }
+
+  .stage-hint {
+    display: none;
+  }
+
+  .studio-panel {
+    grid-column: 1 / 2;
+    grid-row: 3 / 4;
+    max-height: 44dvh;
+    transition: max-height 0.25s ease;
+  }
+
+  .studio-panel.is-collapsed {
+    max-height: 54px;
+  }
+
+  .studio-drawer-handle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-secondary);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+}

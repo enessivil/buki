@@ -1,0 +1,139 @@
+import './styles/tokens.css';
+import './styles/base.css';
+import './styles/workshop.css';
+import './styles/surprise.css';
+
+import type { BouquetPayload } from './shared/types';
+import { fetchBouquetById, sendBouquetLove } from './storage/apiClient';
+import { decodeBouquetPayload } from './storage/urlCodec';
+import { createSvgIcon, el, ICONS } from './ui/dom';
+import { parseCurrentRoute } from './ui/router';
+import { SurpriseView } from './ui/surpriseView';
+import { WorkshopView } from './ui/workshopView';
+
+const appRoot = document.getElementById('app');
+if (!appRoot) {
+  throw new Error('#app kapsayıcısı bulunamadı.');
+}
+
+let activeView: { destroy(): void } | null = null;
+let cachedWorkshopPayload: BouquetPayload | undefined;
+
+function mountWorkshop(initialPayload?: BouquetPayload): void {
+  activeView?.destroy();
+  activeView = new WorkshopView({
+    container: appRoot!,
+    initialPayload: initialPayload ?? cachedWorkshopPayload,
+    onPreview: (payload) => {
+      cachedWorkshopPayload = payload;
+      mountPreviewSurprise(payload);
+    },
+    onOpenUrl: (url) => {
+      const target = new URL(url, window.location.origin);
+      window.history.pushState({}, '', `${target.pathname}${target.hash}`);
+      void resolveAndMount();
+    },
+  });
+}
+
+function mountPreviewSurprise(payload: BouquetPayload): void {
+  activeView?.destroy();
+  activeView = new SurpriseView({
+    container: appRoot!,
+    payload,
+    isPreview: true,
+    onBackToWorkshop: () => mountWorkshop(payload),
+  });
+}
+
+function mountStatusScreen(title: string, description: string, showRetryHome: boolean): void {
+  activeView?.destroy();
+  activeView = null;
+  const card = el('div', { className: 'envelope-card glass-panel' }, [
+    el('div', { className: 'wax-seal' }, [createSvgIcon(ICONS.flower, 32)]),
+    el('h1', { className: 'envelope-title', text: title }),
+    el('p', { className: 'envelope-sub', text: description }),
+    showRetryHome
+      ? el(
+          'button',
+          {
+            className: 'btn btn-primary envelope-cta',
+            type: 'button',
+            onClick: () => {
+              window.history.pushState({}, '', '/');
+              mountWorkshop();
+            },
+          },
+          ['Yeni Buket Hazırla'],
+        )
+      : null,
+  ]);
+  appRoot!.replaceChildren(el('div', { className: 'seal-curtain' }, [card]));
+}
+
+async function resolveAndMount(): Promise<void> {
+  const route = parseCurrentRoute();
+
+  if (route.kind === 'workshop') {
+    mountWorkshop();
+    return;
+  }
+
+  if (route.kind === 'bouquet-hash') {
+    const decoded = await decodeBouquetPayload(route.token);
+    if (!decoded) {
+      mountStatusScreen(
+        'Bu sürpriz linki açılmadı',
+        'Bağlantı eksik kopyalanmış veya bozulmuş görünüyor. İstersen hemen yeni bir buket hazırlayabilirsin.',
+        true,
+      );
+      return;
+    }
+
+    activeView?.destroy();
+    activeView = new SurpriseView({
+      container: appRoot!,
+      payload: decoded,
+      onBackToWorkshop: () => {
+        window.history.pushState({}, '', '/');
+        mountWorkshop();
+      },
+    });
+    return;
+  }
+
+  // Cloudflare D1 short link: /b/:id
+  mountStatusScreen('Buketin hazırlanıyor...', 'Sürpriz zarfın tezgâhtan getiriliyor.', false);
+  const stored = await fetchBouquetById(route.id);
+  if (!stored) {
+    mountStatusScreen(
+      'Bu buket bulunamadı',
+      'Bağlantı geçersiz olabilir veya bu sunucu henüz D1 veritabanına bağlı olmayabilir.',
+      true,
+    );
+    return;
+  }
+
+  activeView?.destroy();
+  activeView = new SurpriseView({
+    container: appRoot!,
+    payload: {
+      config: stored.config,
+      note: stored.note,
+      recipientName: stored.recipientName,
+      senderName: stored.senderName,
+    },
+    bouquetId: stored.id,
+    initialLoves: stored.loves,
+    onSendLove: (id) => sendBouquetLove(id),
+    onBackToWorkshop: () => {
+      window.history.pushState({}, '', '/');
+      mountWorkshop();
+    },
+  });
+}
+
+window.addEventListener('popstate', () => void resolveAndMount());
+window.addEventListener('hashchange', () => void resolveAndMount());
+
+void resolveAndMount();

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" fill="none">
+  <defs>
+    <radialGradient id="glow1" cx="50%" cy="46%" r="50%">
+      <stop offset="0%" stop-color="#FF6FA5" stop-opacity="0.24" />
+      <stop offset="48%" stop-color="#7B6CFF" stop-opacity="0.09" />
+      <stop offset="100%" stop-color="#05060A" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="stem" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#7EE8BE" />
+      <stop offset="100%" stop-color="#2D6A56" />
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="#05060A" />
+  <rect width="1200" height="630" fill="url(#glow1)" />
+  <g opacity="0.55">
+    <circle cx="230" cy="140" r="2" fill="#FFE6A3" />
+    <circle cx="960" cy="160" r="2.5" fill="#FF9BC0" />
+    <circle cx="880" cy="430" r="2" fill="#8AE6FF" />
+    <circle cx="310" cy="450" r="1.8" fill="#B5A6FF" />
+    <circle cx="710" cy="110" r="1.6" fill="#FFFFFF" />
+    <circle cx="480" cy="120" r="2.2" fill="#FF9BC0" />
+  </g>
+  <g transform="translate(600, 320)">
+    <path d="M0 175 C-4 90, -10 15, -24 -70" stroke="url(#stem)" stroke-width="2" />
+    <path d="M0 175 C6 90, 16 10, 34 -62" stroke="url(#stem)" stroke-width="2" />
+    <path d="M0 175 C0 95, 0 5, 0 -95" stroke="url(#stem)" stroke-width="2.2" />
+    <path d="M0 -95 C-45 -115, -48 -175, 0 -195 C48 -175, 45 -115, 0 -95 Z" stroke="#FF7AA8" stroke-width="2" fill="#FF7AA8" fill-opacity="0.1" />
+    <path d="M-24 -70 C-65 -80, -76 -130, -38 -155 C-6 -140, 2 -95, -24 -70 Z" stroke="#B69CFF" stroke-width="1.8" fill="#B69CFF" fill-opacity="0.08" />
+    <path d="M34 -62 C72 -76, 82 -124, 42 -150 C12 -134, 8 -88, 34 -62 Z" stroke="#FFE08A" stroke-width="1.8" fill="#FFE08A" fill-opacity="0.08" />
+    <path d="M-42 75 Q0 58 42 75" stroke="#FF7AA8" stroke-width="2.4" stroke-linecap="round" />
+    <circle cx="0" cy="-195" r="4" fill="#FFD6E5" />
+    <circle cx="-38" cy="-155" r="3.5" fill="#DFD1FF" />
+    <circle cx="42" cy="-150" r="3.5" fill="#FFF0C2" />
+    <circle cx="0" cy="-142" r="3.5" fill="#FFE08A" />
+  </g>
+  <text x="600" y="542" text-anchor="middle" fill="#F8F5F0" font-family="Georgia, serif" font-size="38" letter-spacing="1.5">
+    Sana bir demet sürpriz var...
+  </text>
+  <text x="600" y="582" text-anchor="middle" fill="#9FA7BC" font-family="sans-serif" font-size="18" letter-spacing="0.8">
+    BUKİ · 0 ÇİÇEK KOPARILDI · 0 GR AMBALAJ HARCANDI
+  </text>
+</svg>

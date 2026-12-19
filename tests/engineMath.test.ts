@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { buildBouquetGeometry } from '../src/engine/bouquetLayout';
+import { createCamera, projectVec3, simplifyPolyline, vec3 } from '../src/engine/math3d';
+import { createRng } from '../src/engine/prng';
+import { createDefaultBouquetConfig, SPECIES_CATALOG, WRAP_CATALOG } from '../src/shared/constants';
+
+describe('3D botanical engine math & geometry', () => {
+  it('produces identical deterministic sequences for the same PRNG seed', () => {
+    const a = createRng(2026);
+    const b = createRng(2026);
+    for (let i = 0; i < 20; i++) {
+      expect(a.next()).toBe(b.next());
+    }
+  });
+
+  it('projects 3D points cleanly into screen space without NaN', () => {
+    const cam = createCamera();
+    const p = projectVec3(
+      vec3(0, 0.2, 0),
+      cam,
+      1000,
+      800,
+      Math.sin(cam.yaw),
+      Math.cos(cam.yaw),
+      Math.sin(cam.pitch),
+      Math.cos(cam.pitch),
+    );
+    expect(p.visible).toBe(true);
+    expect(Number.isFinite(p.sx)).toBe(true);
+    expect(Number.isFinite(p.sy)).toBe(true);
+    expect(p.scale).toBeGreaterThan(0);
+  });
+
+  it('simplifies noisy freehand strokes cleanly via RDP', () => {
+    const dense: Array<[number, number]> = [];
+    for (let i = 0; i <= 50; i++) {
+      dense.push([i / 50, (i / 50) * 0.5]);
+    }
+    const simplified = simplifyPolyline(dense, 0.01, 64);
+    expect(simplified.length).toBe(2);
+    expect(simplified[0]).toEqual([0, 0]);
+    expect(simplified[1]).toEqual([1, 0.5]);
+  });
+
+  it('builds valid finite geometry across all 10 botanical species and all 4 wrap styles', () => {
+    const allFlowers = SPECIES_CATALOG.map((sp) => ({
+      species: sp.id,
+      color: sp.defaultColor,
+    }));
+
+    for (const wrap of WRAP_CATALOG) {
+      const config = {
+        ...createDefaultBouquetConfig(555),
+        flowers: allFlowers,
+        wrap: wrap.id,
+      };
+      const scene = buildBouquetGeometry(config);
+      expect(scene.points.length).toBeGreaterThan(400);
+      expect(scene.segments.length).toBeGreaterThan(300);
+      for (const pt of scene.points) {
+        expect(Number.isFinite(pt.x)).toBe(true);
+        expect(Number.isFinite(pt.y)).toBe(true);
+        expect(Number.isFinite(pt.z)).toBe(true);
+      }
+      for (const seg of scene.segments) {
+        expect(Number.isFinite(seg.ax)).toBe(true);
+        expect(Number.isFinite(seg.bx)).toBe(true);
+      }
+    }
+  });
+});

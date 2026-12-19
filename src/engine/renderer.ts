@@ -1,0 +1,799 @@
+import { COLOR_MAP, THEME_MAP } from '../shared/constants';
+import type {
+  BouquetConfig,
+  ColorKey,
+  DrawingStroke,
+  ThemeId,
+} from '../shared/types';
+import { buildBouquetGeometry } from './bouquetLayout';
+import { drawFloatingLabels, drawPointLineCharms, drawPointLineStrokes } from './charms';
+import {
+  clamp,
+  createCamera,
+  easeOutBack,
+  easeOutCubic,
+  lerp,
+  projectVec3,
+  simplifyPolyline,
+  smoothstep,
+  updateCamera,
+  type Camera3D,
+  type Vec3,
+} from './math3d';
+import type { BotanicalPoint, BotanicalSegment, BouquetSceneGeometry } from './types';
+import { AtmosphereField } from './wind';
+
+export type InteractionMode = 'orbit' | 'draw' | 'arrange';
+
+export interface RendererCallbacks {
+  onStrokeComplete?: (stroke: DrawingStroke) => void;
+  onMoveCharm?: (id: string, x: number, y: number) => void;
+  onMoveLabel?: (id: string, x: number, y: number) => void;
+  onTouchSparkle?: (normX: number, normY: number) => void;
+}
+
+export interface ExportPosterOptions {
+  format: 'story' | 'square';
+  note: string;
+  recipientName: string;
+  senderName: string;
+  floriographyHeadline: string;
+}
+
+export class BouquetRenderer {
+  private readonly canvas: HTMLCanvasElement;
+  private readonly ctx: CanvasRenderingContext2D;
+  private readonly camera: Camera3D = createCamera();
+  private readonly atmosphere = new AtmosphereField();
+  private readonly callbacks: RendererCallbacks;
+
+  private config: BouquetConfig;
+  private scene: BouquetSceneGeometry;
+  private width = 1;
+  private height = 1;
+  private dpr = 1;
+  private rafId = 0;
+  private lastTimestamp = 0;
+  private elapsed = 0;
+
+  private growth = 1;
+  private targetGrowth = 1;
+  private growthSpeed = 0.34;
+  private drawingReveal = 1;
+  private reducedMotion = false;
+  private autoRotate = true;
+  private paused = false;
+  private qualityStep = 1; // 1 = full quality, 2 = adaptive half-step if FPS drops
+  private lowFpsStreak = 0;
+
+  private mode: InteractionMode = 'orbit';
+  private brushColor: ColorKey = 'gold';
+  private brushSize = 1.15;
+
+  // Pointer interaction state
+  private activePointerId: number | null = null;
+  private lastPointerX = 0;
+  private lastPointerY = 0;
+  private pointerDownX = 0;
+  private pointerDownY = 0;
+  private pointerMoved = false;
+  private activeStroke: DrawingStroke | null = null;
+  private dragTarget: { type: 'charm' | 'label'; id: string } | null = null;
+
+  private resizeObserver: ResizeObserver;
+  private readonly boundVisibility: () => void;
+
+  constructor(canvas: HTMLCanvasElement, initialConfig: BouquetConfig, callbacks: RendererCallbacks = {}) {
+    this.canvas = canvas;
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctx) {
+      throw new Error('HTML5 2D Canvas bağlamı oluşturulamadı.');
+    }
+    this.ctx = ctx;
+    this.callbacks = callbacks;
+    this.config = initialConfig;
+    this.scene = buildBouquetGeometry(initialConfig);
+    this.atmosphere.rebuild(initialConfig.particles, initialConfig.theme);
+    this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
+    this.resizeObserver = new ResizeObserver(() => this.resize());
+    this.resizeObserver.observe(this.canvas);
+    this.resize();
+
+    this.boundVisibility = () => {
+      this.paused = document.hidden;
+      if (!this.paused) {
+        this.lastTimestamp = performance.now();
+      }
+    };
+    document.addEventListener('visibilitychange', this.boundVisibility);
+
+    this.bindPointerEvents();
+    this.start();
+  }
+
+  public setConfig(nextConfig: BouquetConfig, replayGrowth = false): void {
+    const prev = this.config;
+    const geometryChanged =
+      prev.seed !== nextConfig.seed ||
+      prev.wrap !== nextConfig.wrap ||
+      prev.ribbonColor !== nextConfig.ribbonColor ||
+      prev.flowers.length !== nextConfig.flowers.length ||
+      prev.flowers.some(
+        (f, i) =>
+          f.species !== nextConfig.flowers[i]?.species || f.color !== nextConfig.flowers[i]?.color,
+      );
+
+    const particlesChanged =
+      prev.particles !== nextConfig.particles || prev.theme !== nextConfig.theme;
+
+    this.config = nextConfig;
+    if (geometryChanged) {
+      this.scene = buildBouquetGeometry(nextConfig);
+    }
+    if (particlesChanged) {
+      this.atmosphere.rebuild(nextConfig.particles, nextConfig.theme);
+    }
+    if (replayGrowth) {
+      this.replayGrowth();
+    }
+  }
+
+  public replayGrowth(speed = 0.34): void {
+    this.growthSpeed = speed;
+    if (this.reducedMotion) {
+      this.growth = 1;
+      this.targetGrowth = 1;
+      this.drawingReveal = 1;
+      return;
+    }
+    this.growth = 0;
+    this.targetGrowth = 1;
+    this.drawingReveal = 0;
+  }
+
+  public setGrowthImmediate(value: number): void {
+    this.growth = clamp(value, 0, 1);
+    this.targetGrowth = this.growth;
+    this.drawingReveal = this.growth >= 1 ? 1 : 0;
+  }
+
+  public setInteractionMode(mode: InteractionMode): void {
+    this.mode = mode;
+    this.activeStroke = null;
+    this.dragTarget = null;
+    this.canvas.style.cursor = mode === 'draw' ? 'crosshair' : mode === 'arrange' ? 'move' : 'grab';
+  }
+
+  public setBrush(color: ColorKey, size: number): void {
+    this.brushColor = color;
+    this.brushSize = clamp(size, 0.7, 2.0);
+  }
+
+  public emitCelebrationBurst(): void {
+    const cx = this.width * 0.5;
+    const cy = this.height * 0.44;
+    this.atmosphere.emitBurst(cx, cy, this.config.ribbonColor, this.config.theme, 26);
+    this.atmosphere.emitBurst(cx - 55, cy - 30, 'gold', this.config.theme, 16);
+    this.atmosphere.emitBurst(cx + 55, cy - 20, 'ivory', this.config.theme, 16);
+  }
+
+  public destroy(): void {
+    cancelAnimationFrame(this.rafId);
+    this.resizeObserver.disconnect();
+    document.removeEventListener('visibilitychange', this.boundVisibility);
+  }
+
+  /**
+   * Renders a crisp high-resolution PNG keepsake card (9:16 Story or 1:1 Square)
+   * directly from the procedural engine with note & zero-waste stamp.
+   */
+  public exportPosterDataUrl(options: ExportPosterOptions): string {
+    const outW = 1080;
+    const outH = options.format === 'story' ? 1920 : 1080;
+    const offscreen = document.createElement('canvas');
+    offscreen.width = outW;
+    offscreen.height = outH;
+    const octx = offscreen.getContext('2d');
+    if (!octx) return '';
+
+    const theme = THEME_MAP[this.config.theme];
+    const exportCam: Camera3D = {
+      ...this.camera,
+      yaw: this.camera.yaw,
+      pitch: this.camera.pitch,
+      zoom: options.format === 'story' ? 1.02 : 0.92,
+      centerY: options.format === 'story' ? -0.14 : 0.08,
+    };
+
+    this.renderFrameToContext(octx, outW, outH, exportCam, 1, 1, this.elapsed, 1);
+
+    // Subtle dark/light editorial scrim at bottom for readable typography
+    const scrimH = options.format === 'story' ? 620 : 320;
+    const scrimGrad = octx.createLinearGradient(0, outH - scrimH, 0, outH);
+    scrimGrad.addColorStop(0, 'rgba(0,0,0,0)');
+    scrimGrad.addColorStop(
+      0.55,
+      theme.isLight ? 'rgba(244, 235, 222, 0.86)' : 'rgba(5, 6, 10, 0.82)',
+    );
+    scrimGrad.addColorStop(
+      1,
+      theme.isLight ? 'rgba(239, 228, 212, 0.98)' : 'rgba(5, 6, 10, 0.97)',
+    );
+    octx.fillStyle = scrimGrad;
+    octx.fillRect(0, outH - scrimH, outW, scrimH);
+
+    // Top subtle badge
+    octx.save();
+    octx.textAlign = 'center';
+    octx.fillStyle = theme.inkText;
+    octx.globalAlpha = 0.72;
+    octx.font = '600 22px "Plus Jakarta Sans", sans-serif';
+    const topHeading = options.recipientName
+      ? `${options.recipientName.toLocaleUpperCase('tr-TR')} İÇİN`
+      : 'SANA BİR DEMET SÜRPRİZ';
+    octx.fillText(topHeading, outW * 0.5, options.format === 'story' ? 112 : 64);
+
+    // Note typography at bottom
+    const noteYStart = options.format === 'story' ? outH - 420 : outH - 220;
+    octx.globalAlpha = 0.96;
+    octx.font = 'italic 600 40px "Cormorant Garamond", Georgia, serif';
+    const displayNote =
+      options.note || 'Kelimeler yetmediğinde, hiç solmayan nokta ve çizgiler konuşur.';
+    const lines = wrapCanvasText(octx, displayNote, outW - 160, 4);
+    lines.forEach((line, idx) => {
+      octx.fillText(line, outW * 0.5, noteYStart + idx * 52);
+    });
+
+    if (options.senderName) {
+      octx.globalAlpha = 0.8;
+      octx.font = '600 26px "Plus Jakarta Sans", sans-serif';
+      octx.fillText(`— ${options.senderName}`, outW * 0.5, noteYStart + lines.length * 52 + 28);
+    }
+
+    // Floriography + Zero-waste stamp
+    octx.globalAlpha = 0.62;
+    octx.font = '500 21px "Plus Jakarta Sans", sans-serif';
+    octx.fillText(options.floriographyHeadline, outW * 0.5, outH - 108);
+    octx.globalAlpha = 0.52;
+    octx.font = '600 18px "Plus Jakarta Sans", sans-serif';
+    octx.fillText(
+      `BUKİ  ·  ${this.config.flowers.length} DİJİTAL ÇİÇEK  ·  0 ÇİÇEK KOPARILDI  ·  0 GR AMBALAJ`,
+      outW * 0.5,
+      outH - 64,
+    );
+    octx.restore();
+
+    return offscreen.toDataURL('image/png');
+  }
+
+  private resize(): void {
+    const rect = this.canvas.getBoundingClientRect();
+    this.width = Math.max(1, rect.width);
+    this.height = Math.max(1, rect.height);
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.canvas.width = Math.round(this.width * this.dpr);
+    this.canvas.height = Math.round(this.height * this.dpr);
+  }
+
+  private start(): void {
+    this.lastTimestamp = performance.now();
+    const loop = (now: number): void => {
+      this.rafId = requestAnimationFrame(loop);
+      if (this.paused) return;
+
+      const rawDt = (now - this.lastTimestamp) / 1000;
+      this.lastTimestamp = now;
+      const dt = clamp(rawDt, 0.001, 0.06);
+
+      // Adaptive performance guard for older mobile GPUs
+      if (rawDt > 0.032) {
+        this.lowFpsStreak += 1;
+        if (this.lowFpsStreak > 20) this.qualityStep = 2;
+      } else {
+        this.lowFpsStreak = Math.max(0, this.lowFpsStreak - 1);
+      }
+
+      this.elapsed += dt;
+
+      if (this.growth < this.targetGrowth) {
+        this.growth = Math.min(this.targetGrowth, this.growth + dt * this.growthSpeed);
+      }
+      if (this.growth > 0.62 && this.drawingReveal < 1) {
+        this.drawingReveal = Math.min(1, this.drawingReveal + dt * 0.68);
+      }
+
+      if (this.autoRotate && this.activePointerId === null && !this.reducedMotion) {
+        this.camera.targetYaw += dt * 0.095;
+      }
+      updateCamera(this.camera, dt);
+
+      this.ctx.save();
+      this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      this.renderFrameToContext(
+        this.ctx,
+        this.width,
+        this.height,
+        this.camera,
+        this.growth,
+        this.drawingReveal,
+        this.elapsed,
+        this.qualityStep,
+      );
+      this.atmosphere.stepAndDraw(
+        this.ctx,
+        this.width,
+        this.height,
+        dt,
+        this.elapsed,
+        this.config.theme,
+        this.reducedMotion,
+      );
+      this.ctx.restore();
+    };
+    this.rafId = requestAnimationFrame(loop);
+  }
+
+  private renderFrameToContext(
+    ctx: CanvasRenderingContext2D,
+    width: number,
+    height: number,
+    cam: Camera3D,
+    growth: number,
+    drawingReveal: number,
+    time: number,
+    qualityStep: number,
+  ): void {
+    const theme = THEME_MAP[this.config.theme];
+
+    // 1. Atmospheric gradient backdrop
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+    bgGrad.addColorStop(0, theme.bgTop);
+    bgGrad.addColorStop(1, theme.bgBottom);
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Soft central botanical aura
+    const aura = ctx.createRadialGradient(
+      width * 0.5,
+      height * 0.44,
+      10,
+      width * 0.5,
+      height * 0.44,
+      Math.min(width, height) * 0.56,
+    );
+    aura.addColorStop(0, theme.ambientGlow);
+    aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = aura;
+    ctx.fillRect(0, 0, width, height);
+
+    const sinY = Math.sin(cam.yaw);
+    const cosY = Math.cos(cam.yaw);
+    const sinP = Math.sin(cam.pitch);
+    const cosP = Math.cos(cam.pitch);
+
+    const windGlobal = this.atmosphere.sampleWind(time, 0);
+    const windMul = this.reducedMotion ? 0.12 : 1;
+
+    ctx.save();
+    if (!theme.isLight) {
+      ctx.globalCompositeOperation = 'lighter';
+    }
+    ctx.lineCap = 'round';
+
+    // 2. Render 3D point-line segments
+    const segments = this.scene.segments;
+    for (let i = 0; i < segments.length; i += qualityStep) {
+      const seg = segments[i]!;
+      const p = smoothstep(seg.growthStart, seg.growthEnd, growth);
+      if (p <= 0.005) continue;
+
+      const unfold = seg.role === 'petal' || seg.role === 'petalHighlight' || seg.role === 'core'
+        ? easeOutBack(p)
+        : easeOutCubic(p);
+
+      const posA = this.displaceVertex(
+        seg.ax,
+        seg.ay,
+        seg.az,
+        seg.anchorX,
+        seg.anchorY,
+        seg.anchorZ,
+        unfold,
+        seg.swayA * windMul,
+        seg.phase,
+        time,
+      );
+      const posB = this.displaceVertex(
+        seg.bx,
+        seg.by,
+        seg.bz,
+        seg.anchorX,
+        seg.anchorY,
+        seg.anchorZ,
+        unfold,
+        seg.swayB * windMul,
+        seg.phase,
+        time,
+      );
+
+      const projA = projectVec3(posA, cam, width, height, sinY, cosY, sinP, cosP);
+      const projB = projectVec3(posB, cam, width, height, sinY, cosY, sinP, cosP);
+      if (!projA.visible || !projB.visible) continue;
+
+      const avgDepth = (projA.depth + projB.depth) * 0.5;
+      const depthFade = clamp(1.22 - avgDepth * 0.11, 0.28, 1);
+
+      ctx.strokeStyle = this.resolveRoleColor(seg.role, seg.color, this.config.theme);
+      ctx.globalAlpha = seg.alpha * p * depthFade * (theme.isLight ? 0.86 : 0.92);
+      ctx.lineWidth = Math.max(0.45, seg.width * Math.min(projA.scale, 1.5));
+      ctx.beginPath();
+      ctx.moveTo(projA.sx, projA.sy);
+      ctx.lineTo(projB.sx, projB.sy);
+      ctx.stroke();
+    }
+
+    // 3. Render luminous botanical points (stippled cloud)
+    const points = this.scene.points;
+    for (let i = 0; i < points.length; i += qualityStep) {
+      const pt = points[i]!;
+      const p = smoothstep(pt.growthStart, pt.growthEnd, growth);
+      if (p <= 0.005) continue;
+
+      const unfold = pt.role === 'petal' || pt.role === 'petalHighlight' || pt.role === 'core'
+        ? easeOutBack(p)
+        : easeOutCubic(p);
+
+      const pos = this.displaceVertex(
+        pt.x,
+        pt.y,
+        pt.z,
+        pt.anchorX,
+        pt.anchorY,
+        pt.anchorZ,
+        unfold,
+        pt.sway * windMul,
+        pt.phase,
+        time,
+      );
+      const proj = projectVec3(pos, cam, width, height, sinY, cosY, sinP, cosP);
+      if (!proj.visible) continue;
+
+      const shimmer = this.reducedMotion ? 1 : 0.8 + 0.2 * Math.sin(time * 2.8 + pt.phase);
+      const depthFade = clamp(1.26 - proj.depth * 0.11, 0.3, 1);
+      const rad = Math.max(0.65, pt.size * proj.scale * (0.65 + 0.35 * p));
+
+      ctx.fillStyle = this.resolveRoleColor(pt.role, pt.color, this.config.theme);
+      ctx.globalAlpha = pt.alpha * p * depthFade * shimmer;
+      ctx.beginPath();
+      ctx.arc(proj.sx, proj.sy, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 4. Optional hanging ribbon tag attached to pinch tie
+    if (this.config.ribbonText && growth > 0.45) {
+      const tagReveal = smoothstep(0.45, 0.72, growth);
+      const tagProj = projectVec3(
+        this.scene.ribbonTagAnchor,
+        cam,
+        width,
+        height,
+        sinY,
+        cosY,
+        sinP,
+        cosP,
+      );
+      if (tagProj.visible) {
+        this.drawRibbonTag(ctx, tagProj.sx, tagProj.sy, this.config.ribbonText, tagReveal);
+      }
+    }
+
+    // 5. User freehand glowing point-line drawings, 3D charms & floating labels
+    drawPointLineStrokes(
+      ctx,
+      this.config.drawings,
+      this.config.theme,
+      width,
+      height,
+      time,
+      drawingReveal,
+      windGlobal.x,
+      this.activeStroke,
+    );
+    drawPointLineCharms(
+      ctx,
+      this.config.charms,
+      this.config.theme,
+      width,
+      height,
+      time,
+      drawingReveal,
+      windGlobal.x,
+    );
+    drawFloatingLabels(
+      ctx,
+      this.config.labels,
+      this.config.theme,
+      width,
+      height,
+      time,
+      drawingReveal,
+      windGlobal.x,
+    );
+  }
+
+  private drawRibbonTag(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    text: string,
+    alpha: number,
+  ): void {
+    const theme = THEME_MAP[this.config.theme];
+    const ribbonCol = COLOR_MAP[this.config.ribbonColor];
+
+    ctx.save();
+    ctx.translate(x + 12, y + 6);
+    ctx.rotate(-0.08);
+    ctx.globalAlpha = alpha * 0.92;
+    ctx.font = '600 13px "Caveat", cursive';
+    const textW = ctx.measureText(text).width;
+    const padX = 12;
+    const w = textW + padX * 2;
+    const h = 24;
+
+    ctx.fillStyle = theme.isLight ? 'rgba(255, 250, 242, 0.92)' : 'rgba(12, 15, 24, 0.82)';
+    ctx.strokeStyle = theme.isLight ? ribbonCol.lightPrimary : ribbonCol.darkPrimary;
+    ctx.lineWidth = 1;
+    roundRectPath(ctx, 0, -h * 0.5, w, h, 7);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = theme.isLight ? ribbonCol.lightPrimary : ribbonCol.darkHighlight;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, padX, 1);
+    ctx.restore();
+  }
+
+  private displaceVertex(
+    x: number,
+    y: number,
+    z: number,
+    ax: number,
+    ay: number,
+    az: number,
+    unfold: number,
+    sway: number,
+    phase: number,
+    time: number,
+  ): Vec3 {
+    const ux = lerp(ax, x, unfold);
+    const uy = lerp(ay, y, unfold);
+    const uz = lerp(az, z, unfold);
+    if (sway <= 0.0005) return { x: ux, y: uy, z: uz };
+
+    const wind = this.atmosphere.sampleWind(time, phase);
+    return {
+      x: ux + wind.x * sway,
+      y: uy - Math.abs(wind.x) * sway * 0.14,
+      z: uz + wind.z * sway,
+    };
+  }
+
+  private resolveRoleColor(
+    role: BotanicalPoint['role'] | BotanicalSegment['role'],
+    colorKey: ColorKey,
+    themeId: ThemeId,
+  ): string {
+    const theme = THEME_MAP[themeId];
+    if (role === 'stem') return theme.stemPrimary;
+    if (role === 'leaf') return theme.stemHighlight;
+    if (role === 'wrap') return theme.wrapStroke;
+
+    const palette = COLOR_MAP[colorKey];
+    if (role === 'petalHighlight' || role === 'core') {
+      return theme.isLight ? palette.lightHighlight : palette.darkHighlight;
+    }
+    return theme.isLight ? palette.lightPrimary : palette.darkPrimary;
+  }
+
+  private screenToNorm(clientX: number, clientY: number): [number, number] {
+    const rect = this.canvas.getBoundingClientRect();
+    const minDim = Math.min(rect.width, rect.height) || 1;
+    const nx = ((clientX - rect.left) - rect.width * 0.5) / (minDim * 0.5);
+    const ny = ((clientY - rect.top) - rect.height * 0.5) / (minDim * 0.5);
+    return [clamp(nx, -1.15, 1.15), clamp(ny, -1.15, 1.15)];
+  }
+
+  private hitTestDecoration(nx: number, ny: number): { type: 'charm' | 'label'; id: string } | null {
+    for (let i = this.config.labels.length - 1; i >= 0; i--) {
+      const l = this.config.labels[i]!;
+      if (Math.abs(l.x - nx) < 0.24 && Math.abs(l.y - ny) < 0.11) {
+        return { type: 'label', id: l.id };
+      }
+    }
+    for (let i = this.config.charms.length - 1; i >= 0; i--) {
+      const c = this.config.charms[i]!;
+      if (Math.hypot(c.x - nx, c.y - ny) < 0.14 * c.scale) {
+        return { type: 'charm', id: c.id };
+      }
+    }
+    return null;
+  }
+
+  private bindPointerEvents(): void {
+    this.canvas.addEventListener('pointerdown', (ev) => {
+      if (this.activePointerId !== null) return;
+      this.activePointerId = ev.pointerId;
+      this.canvas.setPointerCapture(ev.pointerId);
+      this.lastPointerX = ev.clientX;
+      this.lastPointerY = ev.clientY;
+      this.pointerDownX = ev.clientX;
+      this.pointerDownY = ev.clientY;
+      this.pointerMoved = false;
+
+      const [nx, ny] = this.screenToNorm(ev.clientX, ev.clientY);
+
+      if (this.mode === 'draw') {
+        this.activeStroke = {
+          color: this.brushColor,
+          size: this.brushSize,
+          points: [[nx, ny]],
+        };
+        return;
+      }
+
+      if (this.mode === 'arrange') {
+        this.dragTarget = this.hitTestDecoration(nx, ny);
+        return;
+      }
+
+      // Even in orbit mode, allow dragging existing charms/labels if grabbed directly in workshop
+      if (this.callbacks.onMoveCharm || this.callbacks.onMoveLabel) {
+        const hit = this.hitTestDecoration(nx, ny);
+        if (hit) {
+          this.dragTarget = hit;
+          return;
+        }
+      }
+      this.canvas.style.cursor = 'grabbing';
+    });
+
+    this.canvas.addEventListener('pointermove', (ev) => {
+      const rect = this.canvas.getBoundingClientRect();
+      const dx = ev.clientX - this.lastPointerX;
+      const dy = ev.clientY - this.lastPointerY;
+
+      // Passive hover breeze across flowers
+      if (this.activePointerId === null) {
+        this.atmosphere.addPointerGust(dx * 0.35, dy * 0.25);
+        this.lastPointerX = ev.clientX;
+        this.lastPointerY = ev.clientY;
+        return;
+      }
+
+      if (ev.pointerId !== this.activePointerId) return;
+      if (Math.hypot(ev.clientX - this.pointerDownX, ev.clientY - this.pointerDownY) > 5) {
+        this.pointerMoved = true;
+      }
+
+      if (this.mode === 'draw' && this.activeStroke) {
+        const [nx, ny] = this.screenToNorm(ev.clientX, ev.clientY);
+        const last = this.activeStroke.points[this.activeStroke.points.length - 1];
+        if (!last || Math.hypot(nx - last[0], ny - last[1]) > 0.012) {
+          this.activeStroke.points.push([nx, ny]);
+          this.atmosphere.emitBurst(
+            ev.clientX - rect.left,
+            ev.clientY - rect.top,
+            this.brushColor,
+            this.config.theme,
+            2,
+          );
+        }
+      } else if (this.dragTarget) {
+        const [nx, ny] = this.screenToNorm(ev.clientX, ev.clientY);
+        if (this.dragTarget.type === 'charm') {
+          this.callbacks.onMoveCharm?.(this.dragTarget.id, clamp(nx, -0.92, 0.92), clamp(ny, -0.92, 0.92));
+        } else {
+          this.callbacks.onMoveLabel?.(this.dragTarget.id, clamp(nx, -0.88, 0.88), clamp(ny, -0.88, 0.88));
+        }
+      } else {
+        this.autoRotate = false;
+        this.camera.targetYaw += dx * 0.0075;
+        this.camera.targetPitch = clamp(this.camera.targetPitch + dy * 0.0055, -0.58, 0.48);
+        this.atmosphere.addPointerGust(dx * 0.7, dy * 0.4);
+      }
+
+      this.lastPointerX = ev.clientX;
+      this.lastPointerY = ev.clientY;
+    });
+
+    const endPointer = (ev: PointerEvent): void => {
+      if (ev.pointerId !== this.activePointerId) return;
+      this.activePointerId = null;
+
+      if (this.mode === 'draw' && this.activeStroke) {
+        const simplified = simplifyPolyline(this.activeStroke.points, 0.009, 64);
+        if (simplified.length >= 2) {
+          this.callbacks.onStrokeComplete?.({
+            color: this.activeStroke.color,
+            size: this.activeStroke.size,
+            points: simplified,
+          });
+        }
+        this.activeStroke = null;
+      } else if (!this.pointerMoved && !this.dragTarget) {
+        // Gentle tap triggers interactive sparkle burst & touch melody
+        const rect = this.canvas.getBoundingClientRect();
+        const lx = ev.clientX - rect.left;
+        const ly = ev.clientY - rect.top;
+        this.atmosphere.emitBurst(lx, ly, this.config.ribbonColor, this.config.theme, 15);
+        this.callbacks.onTouchSparkle?.(
+          clamp(lx / Math.max(1, rect.width), 0, 1),
+          clamp(ly / Math.max(1, rect.height), 0, 1),
+        );
+      }
+
+      this.dragTarget = null;
+      this.canvas.style.cursor = this.mode === 'draw' ? 'crosshair' : this.mode === 'arrange' ? 'move' : 'grab';
+    };
+
+    this.canvas.addEventListener('pointerup', endPointer);
+    this.canvas.addEventListener('pointercancel', endPointer);
+
+    this.canvas.addEventListener(
+      'wheel',
+      (ev) => {
+        if (this.mode === 'draw') return;
+        ev.preventDefault();
+        this.camera.targetZoom = clamp(this.camera.targetZoom - ev.deltaY * 0.0008, 0.74, 1.48);
+      },
+      { passive: false },
+    );
+  }
+}
+
+function roundRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+): void {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function wrapCanvasText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines: number,
+): string[] {
+  const words = text.replace(/\n+/g, ' ').split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let current = '';
+
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (ctx.measureText(candidate).width <= maxWidth) {
+      current = candidate;
+    } else {
+      if (current) lines.push(current);
+      current = word;
+      if (lines.length >= maxLines - 1) break;
+    }
+  }
+  if (current && lines.length < maxLines) {
+    lines.push(current);
+  }
+  return lines;
+}

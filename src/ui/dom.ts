@@ -1,0 +1,132 @@
+/**
+ * Safe DOM element builder.
+ * Never uses innerHTML; all user-provided strings are assigned via textContent.
+ */
+export function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  attrs?: {
+    className?: string;
+    text?: string;
+    title?: string;
+    type?: string;
+    value?: string;
+    placeholder?: string;
+    maxLength?: number;
+    href?: string;
+    target?: string;
+    rel?: string;
+    ariaLabel?: string;
+    disabled?: boolean;
+    onClick?: (ev: MouseEvent) => void;
+    onInput?: (ev: Event) => void;
+  },
+  children?: ReadonlyArray<Node | string | null | undefined>,
+): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (attrs) {
+    if (attrs.className) node.className = attrs.className;
+    if (attrs.text !== undefined) node.textContent = attrs.text;
+    if (attrs.title) node.title = attrs.title;
+    if (attrs.ariaLabel) node.setAttribute('aria-label', attrs.ariaLabel);
+    if (attrs.type && 'type' in node) {
+      (node as HTMLButtonElement | HTMLInputElement).type = attrs.type;
+    }
+    if (attrs.value !== undefined && 'value' in node) {
+      (node as HTMLInputElement | HTMLTextAreaElement).value = attrs.value;
+    }
+    if (attrs.placeholder && 'placeholder' in node) {
+      (node as HTMLInputElement | HTMLTextAreaElement).placeholder = attrs.placeholder;
+    }
+    if (attrs.maxLength !== undefined && 'maxLength' in node) {
+      (node as HTMLInputElement | HTMLTextAreaElement).maxLength = attrs.maxLength;
+    }
+    if (attrs.href && node instanceof HTMLAnchorElement) {
+      node.href = attrs.href;
+    }
+    if (attrs.target && node instanceof HTMLAnchorElement) {
+      node.target = attrs.target;
+    }
+    if (attrs.rel && node instanceof HTMLAnchorElement) {
+      node.rel = attrs.rel;
+    }
+    if (attrs.disabled && 'disabled' in node) {
+      (node as HTMLButtonElement | HTMLInputElement).disabled = true;
+    }
+    if (attrs.onClick) {
+      const handler = attrs.onClick;
+      node.addEventListener('click', (ev) => handler(ev as MouseEvent));
+    }
+    if (attrs.onInput) {
+      const handler = attrs.onInput;
+      node.addEventListener('input', (ev) => handler(ev));
+    }
+  }
+  if (children) {
+    for (const child of children) {
+      if (child === null || child === undefined) continue;
+      node.append(typeof child === 'string' ? document.createTextNode(child) : child);
+    }
+  }
+  return node;
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+export function createSvgIcon(paths: readonly string[], size = 18): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.8');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+
+  for (const d of paths) {
+    const p = document.createElementNS(SVG_NS, 'path');
+    p.setAttribute('d', d);
+    svg.appendChild(p);
+  }
+  return svg;
+}
+
+export const ICONS = {
+  flower: [
+    'M12 22v-9',
+    'M12 13c-3.5 0-6-2.5-6-6 2.8 0 4.8 1.2 6 3 1.2-1.8 3.2-3 6-3 0 3.5-2.5 6-6 6Z',
+    'M12 10c-1.5-2.5-1.5-5.5 0-8 1.5 2.5 1.5 5.5 0 8Z',
+  ],
+  heart: [
+    'M12 21s-7-4.4-9.2-8.4C1.2 9.4 2.8 5.5 6.5 5.2c2-.2 3.8 1 5.5 2.8 1.7-1.8 3.5-3 5.5-2.8 3.7.3 5.3 4.2 3.7 7.4C19 16.6 12 21 12 21Z',
+  ],
+  star: ['M12 3l2.6 5.9L21 10l-4.7 4.2 1.3 6.3L12 17.3 6.4 20.5l1.3-6.3L3 10l6.4-1.1L12 3Z'],
+  moon: ['M20 14.5A8.5 8.5 0 1 1 9.5 4a6.8 6.8 0 0 0 10.5 10.5Z'],
+  sparkle: ['M12 2v5M12 17v5M2 12h5M17 12h5M5.6 5.6l3.2 3.2M15.2 15.2l3.2 3.2M18.4 5.6l-3.2 3.2M8.8 15.2l-3.2 3.2'],
+  music: ['M9 18V5l12-2v13', 'M6 18a3 3 0 1 0 6 0 3 3 0 1 0-6 0Z', 'M18 16a3 3 0 1 0 6 0 3 3 0 1 0-6 0Z'],
+  mute: ['M11 5L6 9H2v6h4l5 4V5Z', 'M22 9l-6 6', 'M16 9l6 6'],
+  volume: ['M11 5L6 9H2v6h4l5 4V5Z', 'M15.5 8.5a5 5 0 0 1 0 7', 'M19 5a9.5 9.5 0 0 1 0 14'],
+  share: ['M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7', 'M16 6l-4-4-4 4', 'M12 2v13'],
+  download: ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'M7 10l5 5 5-5', 'M12 15V3'],
+  refresh: ['M3 12a9 9 0 1 0 3-6.7L3 8', 'M3 3v5h5'],
+  pen: ['M12 20h9', 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5Z'],
+  copy: ['M9 9h11v11H9z', 'M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1'],
+  eye: ['M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z', 'M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6Z'],
+} as const;
+
+let toastTimer: number | null = null;
+
+export function showToast(message: string): void {
+  let node = document.querySelector<HTMLDivElement>('.toast');
+  if (!node) {
+    node = el('div', { className: 'toast' });
+    document.body.appendChild(node);
+  }
+  node.textContent = message;
+  node.classList.add('is-visible');
+  if (toastTimer !== null) window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => {
+    node?.classList.remove('is-visible');
+  }, 2600);
+}

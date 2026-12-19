@@ -1,0 +1,225 @@
+{
+  "tone": "butik",
+  "personaName": "Atölye Çiçekçisi",
+  "personaBadge": "Kibar Butik",
+  "rules": [
+    {
+      "id": "init",
+      "event": "INIT",
+      "priority": 10,
+      "variants": [
+        "Atölyemize hoş geldiniz. Doğaya zarar vermeden, tamamen size özel bir aranjman oluşturalım.",
+        "Hoş geldiniz. Hangi çiçeklerin diliyle hikâyenizi anlatmak istersiniz?"
+      ]
+    },
+    {
+      "id": "full",
+      "event": "BOUQUET_FULL",
+      "priority": 100,
+      "variants": [
+        "Aranjmanımız 14 dal ile en dolgun dengesine ulaştı. Kurdele ve notunuzla son dokunuşu yapabilirsiniz."
+      ]
+    },
+    {
+      "id": "empty",
+      "event": "BOUQUET_EMPTY",
+      "priority": 100,
+      "variants": [
+        "Aranjmanımız şu an boş. İlk dalı seçerek kompozisyonu yeniden başlatabilirsiniz."
+      ]
+    },
+    {
+      "id": "add-many-6",
+      "event": "FLOWER_ADDED",
+      "priority": 65,
+      "cooldownMs": 14000,
+      "when": { "minCount": 6 },
+      "variants": [
+        "Zarif ve zengin bir siluet oluşuyor; araya ince bir cipso veya okaliptüs çok yakışacaktır."
+      ]
+    },
+    {
+      "id": "add-tulip",
+      "event": "FLOWER_ADDED",
+      "priority": 45,
+      "cooldownMs": 9000,
+      "when": { "species": "tulip" },
+      "variants": [
+        "Lale, abartıdan uzak ama derin bir sevginin en zarif ifadesidir."
+      ]
+    },
+    {
+      "id": "add-rose",
+      "event": "FLOWER_ADDED",
+      "priority": 45,
+      "cooldownMs": 9000,
+      "when": { "species": "rose" },
+      "variants": [
+        "Gülün sarmal formu bu aranjmana zamansız bir romantizm kattı."
+      ]
+    },
+    {
+      "id": "add-lavender",
+      "event": "FLOWER_ADDED",
+      "priority": 45,
+      "cooldownMs": 9000,
+      "when": { "species": "lavender" },
+      "variants": [
+        "Lavanta dokunuşu, kompozisyona huzurlu bir dikey ritim kazandırır."
+      ]
+    },
+    {
+      "id": "add-lily",
+      "event": "FLOWER_ADDED",
+      "priority": 45,
+      "cooldownMs": 9000,
+      "when": { "species": "lily" },
+      "variants": [
+        "Zambak, heykelsi taç yapraklarıyla buketin odak noktasını güçlendirdi."
+      ]
+    },
+    {
+      "id": "add-orchid",
+      "event": "FLOWER_ADDED",
+      "priority": 45,
+      "cooldownMs": 9000,
+      "when": { "species": "orchid" },
+      "variants": [
+        "Orkide seçiminiz, bu armağanın nadir ve özenli bir kişiye gittiğini hissettiriyor."
+      ]
+    },
+    {
+      "id": "add-generic",
+      "event": "FLOWER_ADDED",
+      "priority": 20,
+      "variants": [
+        "Çok zarif bir seçim; renk tonunu paletten dilediğiniz gibi uyarlayabilirsiniz.",
+        "Bu dal aranjmana hoş bir derinlik kattı."
+      ]
+    },
+    {
+      "id": "remove",
+      "event": "FLOWER_REMOVED",
+      "priority": 30,
+      "variants": [
+        "Seçilen dalı nazikçe çıkardım; kompozisyon yeniden dengelendi."
+      ]
+    },
+    {
+      "id": "theme",
+      "event": "THEME_CHANGED",
+      "priority": 30,
+      "variants": [
+        "Işık ve zemin uyumu harika oldu; çiçek hatları şimdi daha belirgin."
+      ]
+    },
+    {
+      "id": "wrap",
+      "event": "WRAP_CHANGED",
+      "priority": 30,
+      "variants": [
+        "Sarım dokusu buketin karakterini zarifçe çerçeveledi."
+      ]
+    },
+    {
+      "id": "music",
+      "event": "MUSIC_CHANGED",
+      "priority": 30,
+      "variants": [
+        "Seçtiğiniz melodi, mühür açıldığı an gecikmesiz biçimde eşlik edecek."
+      ]
+    },
+    {
+      "id": "music-link",
+      "event": "MUSIC_LINK_ADDED",
+      "priority": 55,
+      "variants": [
+        "Özel şarkı bağlantınız eklendi; alıcı dilerse bu parçayı buketle birlikte dinleyebilir."
+      ]
+    },
+    {
+      "id": "note",
+      "event": "NOTE_TYPED",
+      "priority": 35,
+      "cooldownMs": 18000,
+      "variants": [
+        "Notunuzu özenle yerleştiriyorum; kişisel bir mühürle tamamlayabilirsiniz."
+      ]
+    },
+    {
+      "id": "drawing",
+      "event": "DRAWING_ADDED",
+      "priority": 55,
+      "cooldownMs": 8000,
+      "variants": [
+        "El çiziminiz ışıklı nokta-çizgi kaligrafiye dönüştü; açılışta zarifçe belirecek."
+      ]
+    },
+    {
+      "id": "charm",
+      "event": "CHARM_ADDED",
+      "priority": 50,
+      "cooldownMs": 7000,
+      "variants": [
+        "Zarif süsünüz eklendi. Tuval üzerinde sürükleyerek konumunu hassasça ayarlayabilirsiniz."
+      ]
+    },
+    {
+      "id": "label",
+      "event": "LABEL_ADDED",
+      "priority": 50,
+      "variants": [
+        "Yazı etiketiniz yerleştirildi; sürükleyerek kompozisyona göre hizalayabilirsiniz."
+      ]
+    },
+    {
+      "id": "recipe",
+      "event": "RECIPE_APPLIED",
+      "priority": 60,
+      "variants": [
+        "Seçtiğiniz kürasyon atölye tezgâhına alındı; dilerseniz kişisel dokunuşlarla güncelleyebilirsiniz."
+      ]
+    },
+    {
+      "id": "tone",
+      "event": "TONE_SWITCHED",
+      "priority": 90,
+      "variants": [
+        "Elbette, daha dingin bir butik atmosferinde devam edelim."
+      ]
+    },
+    {
+      "id": "shuffle",
+      "event": "SHUFFLE_SEED",
+      "priority": 30,
+      "variants": [
+        "Dalların yerleşim açısı yenilendi."
+      ]
+    },
+    {
+      "id": "preview",
+      "event": "PREVIEW_OPENED",
+      "priority": 50,
+      "variants": [
+        "Alıcı ekranının mühürlü açılış önizlemesi hazırlanıyor."
+      ]
+    },
+    {
+      "id": "share",
+      "event": "SHARE_SUCCESS",
+      "priority": 95,
+      "variants": [
+        "Buketiniz mühürlendi ve paylaşım bağlantısı hazırlandı. Güzel bir tebessüm bırakması dileğiyle."
+      ]
+    },
+    {
+      "id": "idle",
+      "event": "IDLE_NUDGE",
+      "priority": 10,
+      "cooldownMs": 28000,
+      "variants": [
+        "Aranjmanın üzerine küçük bir çizim veya kişisel mühür eklemek isterseniz 'Çiz & Süsle' sekmesi hazır."
+      ]
+    }
+  ]
+}

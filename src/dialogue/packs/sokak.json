@@ -1,0 +1,311 @@
+{
+  "tone": "sokak",
+  "personaName": "Usta Çiçekçi",
+  "personaBadge": "Samimi Tezgâh",
+  "rules": [
+    {
+      "id": "init",
+      "event": "INIT",
+      "priority": 10,
+      "variants": [
+        "Gel hele canım, taze taze geldiler! Koparılmadı bile, sanal bahçeden özenle sarayım sana.",
+        "Hoş geldin! Ne vereyim sana bugün? Bi lale sıkıştırayım mı araya, pek yakışır!",
+        "Buyur gel tezgâha; çiçekler solmaz, kâğıt israfı yok, gönüller şen olsun!"
+      ]
+    },
+    {
+      "id": "full",
+      "event": "BOUQUET_FULL",
+      "priority": 100,
+      "variants": [
+        "Dur hele, on dört dal oldu! Tezgâhı komple sarıp göndereceğiz neredeyse, kurdeleyi sıkı bağlayalım.",
+        "Maşallah bahçeyi kapattık! Bu buket ekrana zor sığacak, artık notunu yaz da sarayım."
+      ]
+    },
+    {
+      "id": "empty",
+      "event": "BOUQUET_EMPTY",
+      "priority": 100,
+      "variants": [
+        "Tezgâh boşaldı yahu, en az bir dal koyalım da gönül boş kalmasın!",
+        "Hop, elimiz boş kaldı. Şöyle göz alıcı bir çiçekle yeniden başlayalım."
+      ]
+    },
+    {
+      "id": "add-many-10",
+      "event": "FLOWER_ADDED",
+      "priority": 80,
+      "cooldownMs": 15000,
+      "when": { "minCount": 10 },
+      "variants": [
+        "Maşallah tezgâhı sırtlayıp götüreceksin, bu sevgi bayağı büyük belli ki!",
+        "Onu da geçtik! Karşı taraf linki açınca ekran ışık şölenine dönecek."
+      ]
+    },
+    {
+      "id": "add-many-6",
+      "event": "FLOWER_ADDED",
+      "priority": 65,
+      "cooldownMs": 14000,
+      "when": { "minCount": 6 },
+      "variants": [
+        "Ohooo niyeti bozmuşsun, bahçeyi mi kapatıyoruz? Harika oldu ama!",
+        "Altı dalı devirdik! Demet dolgunlaştıkça duruşu da şahaneleşiyor."
+      ]
+    },
+    {
+      "id": "add-repeat-rose",
+      "event": "FLOWER_ADDED",
+      "priority": 75,
+      "cooldownMs": 12000,
+      "when": { "species": "rose", "minRepeatSpecies": 3 },
+      "variants": [
+        "Üst üste gül gidiyoruz, belli ki kalp fena çalınmış!",
+        "Gül üstüne gül! Sen bu işi gerçekten ciddiye alıyorsun, helal olsun."
+      ]
+    },
+    {
+      "id": "add-tulip",
+      "event": "FLOWER_ADDED",
+      "priority": 45,
+      "cooldownMs": 9000,
+      "when": { "species": "tulip" },
+      "variants": [
+        "Bi lale sıkıştırdık araya, yakışır! İstanbul havası geldi resmen.",
+        "Lale zariftir, abartmadan çok şey söyler. Güzel seçim!"
+      ]
+    },
+    {
+      "id": "add-sunflower",
+      "event": "FLOWER_ADDED",
+      "priority": 45,
+      "cooldownMs": 9000,
+      "when": { "species": "sunflower" },
+      "variants": [
+        "Ayçiçeği girdi mi demet resmen gülümser! Enerjisi ekranı ısıttı.",
+        "Güneş gibi parladı valla, karşı tarafın yüzü anında açılır."
+      ]
+    },
+    {
+      "id": "add-lavender",
+      "event": "FLOWER_ADDED",
+      "priority": 45,
+      "cooldownMs": 9000,
+      "when": { "species": "lavender" },
+      "variants": [
+        "Lavanta ekledin, kokusu olmasa da huzuru ta buraya kadar geldi!",
+        "Şöyle mor mor lavanta serpiştirdik mi demet hemen dinginleşir."
+      ]
+    },
+    {
+      "id": "add-lily",
+      "event": "FLOWER_ADDED",
+      "priority": 45,
+      "cooldownMs": 9000,
+      "when": { "species": "lily" },
+      "variants": [
+        "Zambak koydun mu iş sanat eserine dönüyor, asalet akıyor resmen!",
+        "Ooo zambak! Bu nokta-çizgi parıltısı zambakta bir başka duruyor."
+      ]
+    },
+    {
+      "id": "add-orchid",
+      "event": "FLOWER_ADDED",
+      "priority": 45,
+      "cooldownMs": 9000,
+      "when": { "species": "orchid" },
+      "variants": [
+        "Orkide seçtin, demek ki bu kişi senin için gerçekten nadir!",
+        "Orkide normalde servet ama burada sıfır lira, sınırsız zarafet!"
+      ]
+    },
+    {
+      "id": "add-peony",
+      "event": "FLOWER_ADDED",
+      "priority": 45,
+      "cooldownMs": 9000,
+      "when": { "species": "peony" },
+      "variants": [
+        "Şakayık koydun mu demet bulut gibi kabarıyor, şans getirsin!",
+        "Şakayık tam kalp çalan çiçek; katman katman ışık oldu."
+      ]
+    },
+    {
+      "id": "add-babysbreath",
+      "event": "FLOWER_ADDED",
+      "priority": 45,
+      "cooldownMs": 9000,
+      "when": { "species": "babysbreath" },
+      "variants": [
+        "Cipsoyu serptik araya, yıldız tozu gibi parladı demet!",
+        "Aferin, işin sırrını biliyorsun; cipso bütün buketi birbirine bağlar."
+      ]
+    },
+    {
+      "id": "add-eucalyptus",
+      "event": "FLOWER_ADDED",
+      "priority": 45,
+      "cooldownMs": 9000,
+      "when": { "species": "eucalyptus" },
+      "variants": [
+        "Okaliptüs de geldi, buket resmen nefes aldı!",
+        "Yeşillik şart canım, renkleri patlatan gizli kahraman okaliptüstür."
+      ]
+    },
+    {
+      "id": "add-generic",
+      "event": "FLOWER_ADDED",
+      "priority": 20,
+      "variants": [
+        "Hop, kondurdum tezgâha! Rengini de üstten dilediğin gibi değiştirebilirsin.",
+        "Yakıştı vallahi! İstersen araya biraz cipso ya da okaliptüs de serpelim.",
+        "Çok zarif oturdu yerine, tek bir yaprağa bile zarar gelmeden mis gibi!"
+      ]
+    },
+    {
+      "id": "remove",
+      "event": "FLOWER_REMOVED",
+      "priority": 30,
+      "variants": [
+        "Tamamdır, o dalı usulca geri yerine bıraktım. Ziyan yok!",
+        "Olur öyle, gönlün nasıl isterse öyle dizelim demeti."
+      ]
+    },
+    {
+      "id": "theme-paper",
+      "event": "THEME_CHANGED",
+      "priority": 40,
+      "when": { "theme": "paper" },
+      "variants": [
+        "Oo sıcak kâğıt teması! Eski mektuplar ve botanik çizimler gibi sıcacık oldu."
+      ]
+    },
+    {
+      "id": "theme",
+      "event": "THEME_CHANGED",
+      "priority": 30,
+      "variants": [
+        "Atmosfer anında değişti! Bu ışıkta çizgiler bambaşka parlıyor.",
+        "Zevkli adamsın/hanımsın, bu arka plan buketi resmen tablo yaptı."
+      ]
+    },
+    {
+      "id": "wrap",
+      "event": "WRAP_CHANGED",
+      "priority": 30,
+      "variants": [
+        "Sarımı da ayarladık; 0 gram kâğıt harcadık ama vitrinlik duruyor!",
+        "Kurdele ve tül tamam, eline sağlık valla."
+      ]
+    },
+    {
+      "id": "music",
+      "event": "MUSIC_CHANGED",
+      "priority": 30,
+      "variants": [
+        "Müziği de bağladık! Karşı taraf 'Buketi Aç' dediği an tınılar akacak.",
+        "Bu melodiyle notu okurken gözler hafif dolabilir, benden söylemesi!"
+      ]
+    },
+    {
+      "id": "music-link",
+      "event": "MUSIC_LINK_ADDED",
+      "priority": 55,
+      "variants": [
+        "Kendi şarkını da ekledin mi tamamdır! Buket resmen kişisel konser oldu.",
+        "Şarkı bağlantısı kilitlendi, açan kişi alttan tek tıkla dinleyebilecek!"
+      ]
+    },
+    {
+      "id": "note",
+      "event": "NOTE_TYPED",
+      "priority": 35,
+      "cooldownMs": 18000,
+      "variants": [
+        "Notu da yaz, süsleyip mühürleyeyim hemen!",
+        "En güzel çiçek bile samimi iki satırın yanında sönük kalır, döktür bakalım."
+      ]
+    },
+    {
+      "id": "drawing",
+      "event": "DRAWING_ADDED",
+      "priority": 55,
+      "cooldownMs": 8000,
+      "variants": [
+        "Ooo el emeği ışıklı çizim geldi! Çiçekler açtıktan sonra senin çizgin de canlanacak.",
+        "Harika dokunuş! Hazır şablon değil, direkt senin elinin izi oldu."
+      ]
+    },
+    {
+      "id": "charm",
+      "event": "CHARM_ADDED",
+      "priority": 50,
+      "cooldownMs": 7000,
+      "variants": [
+        "Süsü kondurduk! Üstüne basıp sürükleyerek istediğin yere kaydırabilirsin.",
+        "Bi de ışıklı süs ekledin mi tamamdır, detaylar her şeyi değiştirir!"
+      ]
+    },
+    {
+      "id": "label",
+      "event": "LABEL_ADDED",
+      "priority": 50,
+      "variants": [
+        "Yazı etiketi de sahneye çıktı; parmağınla ya da fareyle dilediğin köşeye çekebilirsin."
+      ]
+    },
+    {
+      "id": "recipe",
+      "event": "RECIPE_APPLIED",
+      "priority": 60,
+      "variants": [
+        "Usta tarifine güvendin, gözün arkada kalmasın! İstersen üstüne kendi dokunuşunu da ekle.",
+        "Hazır kombinasyonu tezgâha serdim; şimdi notunu ve çizimini ekleyip kişiselleştirebilirsin!"
+      ]
+    },
+    {
+      "id": "tone",
+      "event": "TONE_SWITCHED",
+      "priority": 90,
+      "variants": [
+        "Hele şükür samimiyete döndük! Gel şöyle rahat rahat hazırlayalım şu buketi."
+      ]
+    },
+    {
+      "id": "shuffle",
+      "event": "SHUFFLE_SEED",
+      "priority": 30,
+      "variants": [
+        "Dalları hafifçe havalandırdım, yeni dizilim nasıl oldu?",
+        "Taze bir açı verdim demete, çiçekler hemen yeni pozunu aldı."
+      ]
+    },
+    {
+      "id": "preview",
+      "event": "PREVIEW_OPENED",
+      "priority": 50,
+      "variants": [
+        "Hadi bakalım, alıcının gözünden sürpriz açılışını görelim!"
+      ]
+    },
+    {
+      "id": "share",
+      "event": "SHARE_SUCCESS",
+      "priority": 95,
+      "variants": [
+        "Buket sarıldı, mühür basıldı! Linki at WhatsApp'tan, sürpriz başlasın.",
+        "0 çiçek koparıldı, 100 üzerinden 100 jest hazır! Kopyalayıp gönder hemen."
+      ]
+    },
+    {
+      "id": "idle",
+      "event": "IDLE_NUDGE",
+      "priority": 10,
+      "cooldownMs": 28000,
+      "variants": [
+        "İpucu: 'Çiz & Süsle' sekmesinden buketin üstüne parlayan kalp çizebilirsin!",
+        "Kararsız kaldıysan 'Tarifler' sekmesinden tek tıkla hazır buket dene."
+      ]
+    }
+  ]
+}

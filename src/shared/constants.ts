@@ -1,0 +1,495 @@
+import type {
+  BouquetConfig,
+  CharmKind,
+  ColorKey,
+  FlowerSpecies,
+  LabelFont,
+  MusicPresetId,
+  ParticleEffect,
+  SealStyle,
+  ThemeId,
+  WrapStyle,
+} from './types';
+
+export const LIMITS = {
+  MIN_FLOWERS: 1,
+  MAX_FLOWERS: 14,
+  MAX_NOTE_LENGTH: 450,
+  MAX_NAME_LENGTH: 50,
+  MAX_RIBBON_TEXT: 32,
+  MAX_MONOGRAM_LENGTH: 2,
+  MAX_STROKES: 18,
+  MAX_POINTS_PER_STROKE: 72,
+  MAX_CHARMS: 12,
+  MAX_LABELS: 4,
+  MAX_LABEL_LENGTH: 36,
+  MAX_MUSIC_LINK_LENGTH: 240,
+} as const;
+
+export interface SpeciesMeta {
+  id: FlowerSpecies;
+  name: string;
+  role: 'hero' | 'filler';
+  defaultColor: ColorKey;
+  meaning: string;
+  shortTag: string;
+  floriographyDetail: string;
+}
+
+export const SPECIES_CATALOG: readonly SpeciesMeta[] = [
+  {
+    id: 'tulip',
+    name: 'Lale',
+    role: 'hero',
+    defaultColor: 'blush',
+    meaning: 'Derin ve zarif sevgi',
+    shortTag: 'Zarif sevgi',
+    floriographyDetail: 'Lale, kelimelere sığmayan derin ve sıcak bir bağlılığı fısıldar.',
+  },
+  {
+    id: 'rose',
+    name: 'Gül',
+    role: 'hero',
+    defaultColor: 'crimson',
+    meaning: 'Tutku ve adanmışlık',
+    shortTag: 'Tutku',
+    floriographyDetail: 'Gül, kalpten gelen tutkunun ve zamansız romantizmin simgesidir.',
+  },
+  {
+    id: 'daisy',
+    name: 'Papatya',
+    role: 'hero',
+    defaultColor: 'ivory',
+    meaning: 'Masumiyet ve içtenlik',
+    shortTag: 'İçtenlik',
+    floriographyDetail: 'Papatya, temiz bir gülümsemeyi ve yalın bir içtenliği temsil eder.',
+  },
+  {
+    id: 'lavender',
+    name: 'Lavanta',
+    role: 'hero',
+    defaultColor: 'violet',
+    meaning: 'Huzur ve dinginlik',
+    shortTag: 'Huzur',
+    floriographyDetail: 'Lavanta, yanında nefes alınan sakin bir huzuru ve sadakati taşır.',
+  },
+  {
+    id: 'lily',
+    name: 'Zambak',
+    role: 'hero',
+    defaultColor: 'ivory',
+    meaning: 'Asalet ve hayranlık',
+    shortTag: 'Asalet',
+    floriographyDetail: 'Zambak, sessiz bir hayranlık ve göz alıcı zarafetin ifadesidir.',
+  },
+  {
+    id: 'sunflower',
+    name: 'Ayçiçeği',
+    role: 'hero',
+    defaultColor: 'gold',
+    meaning: 'Neşe ve sadık ışık',
+    shortTag: 'Neşe',
+    floriographyDetail: 'Ayçiçeği, yönünü hep sana dönen sıcacık bir enerji ve vefa taşır.',
+  },
+  {
+    id: 'orchid',
+    name: 'Orkide',
+    role: 'hero',
+    defaultColor: 'violet',
+    meaning: 'Nadir güzellik',
+    shortTag: 'Nadir zarafet',
+    floriographyDetail: 'Orkide, eşi benzeri olmayan özel bir kişiye duyulan incelikli hayranlıktır.',
+  },
+  {
+    id: 'peony',
+    name: 'Şakayık',
+    role: 'hero',
+    defaultColor: 'blush',
+    meaning: 'Şans ve bereketli aşk',
+    shortTag: 'Şans & aşk',
+    floriographyDetail: 'Şakayık, birlikte kurulacak güzel yarınların ve şefkatin müjdecisidir.',
+  },
+  {
+    id: 'babysbreath',
+    name: 'Cipso',
+    role: 'filler',
+    defaultColor: 'ivory',
+    meaning: 'Sonsuz saflık',
+    shortTag: 'Yıldız tozu',
+    floriographyDetail: 'Cipso (gelin çiçeği), aradaki boşlukları ışık gibi dolduran sonsuz inceliktir.',
+  },
+  {
+    id: 'eucalyptus',
+    name: 'Okaliptüs',
+    role: 'filler',
+    defaultColor: 'emerald',
+    meaning: 'Yenilenme ve koruma',
+    shortTag: 'Taze nefes',
+    floriographyDetail: 'Okaliptüs, bukete taze bir nefes ve koruyucu bir dinginlik katar.',
+  },
+] as const;
+
+export const SPECIES_MAP: Readonly<Record<FlowerSpecies, SpeciesMeta>> = Object.fromEntries(
+  SPECIES_CATALOG.map((item) => [item.id, item]),
+) as Record<FlowerSpecies, SpeciesMeta>;
+
+export interface ColorPaletteEntry {
+  id: ColorKey;
+  name: string;
+  swatch: string;
+  darkPrimary: string;
+  darkHighlight: string;
+  lightPrimary: string;
+  lightHighlight: string;
+}
+
+export const COLOR_CATALOG: readonly ColorPaletteEntry[] = [
+  {
+    id: 'crimson',
+    name: 'Kızıl',
+    swatch: '#FF4B77',
+    darkPrimary: '#FF4F7A',
+    darkHighlight: '#FFD0DC',
+    lightPrimary: '#B8254A',
+    lightHighlight: '#E65378',
+  },
+  {
+    id: 'blush',
+    name: 'Pudra',
+    swatch: '#FF8EB8',
+    darkPrimary: '#FF8EB8',
+    darkHighlight: '#FFE4F0',
+    lightPrimary: '#C84F7D',
+    lightHighlight: '#E785A9',
+  },
+  {
+    id: 'ivory',
+    name: 'Fildişi',
+    swatch: '#F8F4EC',
+    darkPrimary: '#F3EEE6',
+    darkHighlight: '#FFFFFF',
+    lightPrimary: '#6B6258',
+    lightHighlight: '#9C8E7D',
+  },
+  {
+    id: 'gold',
+    name: 'Altın',
+    swatch: '#FFCC57',
+    darkPrimary: '#FFCA57',
+    darkHighlight: '#FFF3C4',
+    lightPrimary: '#B77B14',
+    lightHighlight: '#D99B29',
+  },
+  {
+    id: 'violet',
+    name: 'Eflatun',
+    swatch: '#B58CFF',
+    darkPrimary: '#B58CFF',
+    darkHighlight: '#ECE0FF',
+    lightPrimary: '#6943B5',
+    lightHighlight: '#8D67D9',
+  },
+  {
+    id: 'cyan',
+    name: 'Buz Mavi',
+    swatch: '#6CE3FF',
+    darkPrimary: '#63DFFF',
+    darkHighlight: '#D9F8FF',
+    lightPrimary: '#1E7A96',
+    lightHighlight: '#3BA3C2',
+  },
+  {
+    id: 'sunset',
+    name: 'Mercan',
+    swatch: '#FF8A5B',
+    darkPrimary: '#FF8758',
+    darkHighlight: '#FFE0CC',
+    lightPrimary: '#C55128',
+    lightHighlight: '#E67A52',
+  },
+  {
+    id: 'emerald',
+    name: 'Adaçayı',
+    swatch: '#6EE0B2',
+    darkPrimary: '#6EE0B2',
+    darkHighlight: '#D6FFF0',
+    lightPrimary: '#2D7D5F',
+    lightHighlight: '#4FA080',
+  },
+] as const;
+
+export const COLOR_MAP: Readonly<Record<ColorKey, ColorPaletteEntry>> = Object.fromEntries(
+  COLOR_CATALOG.map((item) => [item.id, item]),
+) as Record<ColorKey, ColorPaletteEntry>;
+
+export interface ThemeMeta {
+  id: ThemeId;
+  name: string;
+  isLight: boolean;
+  bgTop: string;
+  bgBottom: string;
+  ambientGlow: string;
+  stemPrimary: string;
+  stemHighlight: string;
+  wrapStroke: string;
+  inkText: string;
+}
+
+export const THEME_CATALOG: readonly ThemeMeta[] = [
+  {
+    id: 'night',
+    name: 'AMOLED Gece',
+    isLight: false,
+    bgTop: '#05060A',
+    bgBottom: '#0A0D16',
+    ambientGlow: 'rgba(181, 140, 255, 0.14)',
+    stemPrimary: '#52C49A',
+    stemHighlight: '#B8F7DF',
+    wrapStroke: 'rgba(232, 238, 255, 0.34)',
+    inkText: '#F6F4EF',
+  },
+  {
+    id: 'paper',
+    name: 'Sıcak Kâğıt',
+    isLight: true,
+    bgTop: '#F8F2E9',
+    bgBottom: '#EFE4D4',
+    ambientGlow: 'rgba(196, 138, 92, 0.16)',
+    stemPrimary: '#3B6E57',
+    stemHighlight: '#5A9478',
+    wrapStroke: 'rgba(92, 74, 58, 0.34)',
+    inkText: '#261E19',
+  },
+  {
+    id: 'aurora',
+    name: 'Kuzey Mavisi',
+    isLight: false,
+    bgTop: '#050C1A',
+    bgBottom: '#0B1D33',
+    ambientGlow: 'rgba(99, 223, 255, 0.16)',
+    stemPrimary: '#5FD1B5',
+    stemHighlight: '#C9FFF0',
+    wrapStroke: 'rgba(176, 232, 255, 0.34)',
+    inkText: '#F0F7FF',
+  },
+  {
+    id: 'velvet',
+    name: 'Gül Kurusu',
+    isLight: false,
+    bgTop: '#13070D',
+    bgBottom: '#220E19',
+    ambientGlow: 'rgba(255, 118, 166, 0.18)',
+    stemPrimary: '#6CC49B',
+    stemHighlight: '#CCF5E1',
+    wrapStroke: 'rgba(255, 212, 228, 0.34)',
+    inkText: '#FDF2F6',
+  },
+] as const;
+
+export const THEME_MAP: Readonly<Record<ThemeId, ThemeMeta>> = Object.fromEntries(
+  THEME_CATALOG.map((item) => [item.id, item]),
+) as Record<ThemeId, ThemeMeta>;
+
+export const WRAP_CATALOG: readonly { id: WrapStyle; name: string }[] = [
+  { id: 'mesh', name: 'Işık Tülü' },
+  { id: 'origami', name: 'Kâğıt Külah' },
+  { id: 'constellation', name: 'Yıldız Tülü' },
+  { id: 'none', name: 'Saf Demet' },
+] as const;
+
+export const PARTICLE_CATALOG: readonly { id: ParticleEffect; name: string }[] = [
+  { id: 'fireflies', name: 'Ateşböceği' },
+  { id: 'stardust', name: 'Yıldız Tozu' },
+  { id: 'petals', name: 'Taç Yaprak' },
+  { id: 'rain', name: 'Hafif Yağmur' },
+  { id: 'none', name: 'Sakin' },
+] as const;
+
+export const MUSIC_CATALOG: readonly { id: MusicPresetId; name: string; mood: string }[] = [
+  { id: 'yagmurlu-aksam', name: 'Yağmurlu Akşam', mood: 'Lo-fi piyano & hafif yağmur' },
+  { id: 'sicak-nostalji', name: 'Sıcak Nostalji', mood: 'Yumuşak vals arpej' },
+  { id: 'gece-yuruyusu', name: 'Gece Yürüyüşü', mood: 'Dingin ambient & kristal tını' },
+  { id: 'bahar-sabahi', name: 'Bahar Sabahı', mood: 'Aydınlık akustik akorlar' },
+  { id: 'sessiz', name: 'Sessiz', mood: 'Yalnızca görsel deneyim' },
+] as const;
+
+export const CHARM_CATALOG: readonly { id: CharmKind; name: string }[] = [
+  { id: 'heart', name: 'Kalp' },
+  { id: 'butterfly', name: 'Kelebek' },
+  { id: 'star', name: 'Yıldız' },
+  { id: 'moon', name: 'Hilal' },
+  { id: 'infinity', name: 'Sonsuzluk' },
+  { id: 'note', name: 'Nota' },
+] as const;
+
+export const SEAL_CATALOG: readonly { id: SealStyle; name: string }[] = [
+  { id: 'heart', name: 'Kalp' },
+  { id: 'flower', name: 'Çiçek' },
+  { id: 'star', name: 'Yıldız' },
+  { id: 'moon', name: 'Hilal' },
+  { id: 'monogram', name: 'Baş Harf' },
+] as const;
+
+export const LABEL_FONT_CATALOG: readonly { id: LabelFont; name: string }[] = [
+  { id: 'handwriting', name: 'El Yazısı' },
+  { id: 'serif', name: 'Klasik' },
+  { id: 'modern', name: 'Modern' },
+] as const;
+
+export interface BouquetRecipe {
+  id: string;
+  name: string;
+  subtitle: string;
+  config: Omit<BouquetConfig, 'version' | 'seed' | 'drawings' | 'charms' | 'labels'>;
+  sampleNote: string;
+}
+
+export const BOUQUET_RECIPES: readonly BouquetRecipe[] = [
+  {
+    id: 'ilk-bulusma',
+    name: 'İlk Buluşma',
+    subtitle: 'Lale, papatya & cipso',
+    config: {
+      flowers: [
+        { species: 'tulip', color: 'blush' },
+        { species: 'tulip', color: 'ivory' },
+        { species: 'daisy', color: 'ivory' },
+        { species: 'peony', color: 'blush' },
+        { species: 'babysbreath', color: 'ivory' },
+        { species: 'eucalyptus', color: 'emerald' },
+      ],
+      wrap: 'mesh',
+      ribbonColor: 'blush',
+      ribbonText: 'İyi ki tanıştık',
+      theme: 'night',
+      particles: 'fireflies',
+      musicPreset: 'sicak-nostalji',
+      musicLink: '',
+      seal: { style: 'flower', monogram: '' },
+    },
+    sampleNote: 'Bugün seninle geçirdiğim her dakika çiçek açtı. Hiç solmasın diye bunu yaptım.',
+  },
+  {
+    id: 'gece-romantigi',
+    name: 'Gece Romantiği',
+    subtitle: 'Kızıl gül, orkide & lavanta',
+    config: {
+      flowers: [
+        { species: 'rose', color: 'crimson' },
+        { species: 'rose', color: 'crimson' },
+        { species: 'orchid', color: 'violet' },
+        { species: 'lavender', color: 'violet' },
+        { species: 'lily', color: 'blush' },
+        { species: 'babysbreath', color: 'gold' },
+      ],
+      wrap: 'constellation',
+      ribbonColor: 'crimson',
+      ribbonText: 'Gece seninle güzel',
+      theme: 'velvet',
+      particles: 'stardust',
+      musicPreset: 'gece-yuruyusu',
+      musicLink: '',
+      seal: { style: 'heart', monogram: '' },
+    },
+    sampleNote: 'Gerçek çiçekler birkaç günde solar ama sana olan hislerim bu buket gibi hep canlı kalsın.',
+  },
+  {
+    id: 'ozur-dilerim',
+    name: 'Gönül Alma',
+    subtitle: 'Beyaz zambak, lavanta & papatya',
+    config: {
+      flowers: [
+        { species: 'lily', color: 'ivory' },
+        { species: 'daisy', color: 'ivory' },
+        { species: 'daisy', color: 'gold' },
+        { species: 'lavender', color: 'violet' },
+        { species: 'eucalyptus', color: 'emerald' },
+      ],
+      wrap: 'origami',
+      ribbonColor: 'violet',
+      ribbonText: 'Barışalım mı?',
+      theme: 'paper',
+      particles: 'petals',
+      musicPreset: 'yagmurlu-aksam',
+      musicLink: '',
+      seal: { style: 'moon', monogram: '' },
+    },
+    sampleNote: 'Kırdıysam affet; bazen kelimeler yetmiyor, belki bu solmayan demet yüzünde ufak bir tebessüm açtırır.',
+  },
+  {
+    id: 'dogum-gunu',
+    name: 'Doğum Günü',
+    subtitle: 'Ayçiçeği, şakayık & mercan lale',
+    config: {
+      flowers: [
+        { species: 'sunflower', color: 'gold' },
+        { species: 'peony', color: 'sunset' },
+        { species: 'tulip', color: 'sunset' },
+        { species: 'tulip', color: 'gold' },
+        { species: 'babysbreath', color: 'ivory' },
+        { species: 'eucalyptus', color: 'emerald' },
+      ],
+      wrap: 'mesh',
+      ribbonColor: 'gold',
+      ribbonText: 'İyi ki doğdun!',
+      theme: 'aurora',
+      particles: 'stardust',
+      musicPreset: 'bahar-sabahi',
+      musicLink: '',
+      seal: { style: 'star', monogram: '' },
+    },
+    sampleNote: 'Yeni yaşın en az bu buket kadar parlak, neşeli ve umut dolu geçsin. İyi ki varsın!',
+  },
+  {
+    id: 'icimden-geldi',
+    name: 'İçimden Geldi',
+    subtitle: 'Karışık kır bahçesi',
+    config: {
+      flowers: [
+        { species: 'daisy', color: 'ivory' },
+        { species: 'lavender', color: 'violet' },
+        { species: 'tulip', color: 'cyan' },
+        { species: 'sunflower', color: 'gold' },
+        { species: 'babysbreath', color: 'ivory' },
+      ],
+      wrap: 'origami',
+      ribbonColor: 'emerald',
+      ribbonText: 'Öylesine, içimden',
+      theme: 'night',
+      particles: 'fireflies',
+      musicPreset: 'bahar-sabahi',
+      musicLink: '',
+      seal: { style: 'flower', monogram: '' },
+    },
+    sampleNote: 'Özel bir gün olmasına gerek yok; bugün aklıma düştün ve gülümse istedim.',
+  },
+] as const;
+
+export function createDefaultBouquetConfig(seed = 202604): BouquetConfig {
+  return {
+    version: 1,
+    seed,
+    flowers: [
+      { species: 'tulip', color: 'blush' },
+      { species: 'rose', color: 'crimson' },
+      { species: 'lily', color: 'ivory' },
+      { species: 'lavender', color: 'violet' },
+      { species: 'babysbreath', color: 'ivory' },
+      { species: 'eucalyptus', color: 'emerald' },
+    ],
+    wrap: 'mesh',
+    ribbonColor: 'blush',
+    ribbonText: 'Solmasın diye',
+    theme: 'night',
+    particles: 'fireflies',
+    musicPreset: 'yagmurlu-aksam',
+    musicLink: '',
+    seal: {
+      style: 'heart',
+      monogram: '',
+    },
+    drawings: [],
+    charms: [],
+    labels: [],
+  };
+}
