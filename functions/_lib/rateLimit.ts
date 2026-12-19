@@ -1,4 +1,9 @@
-const MAX_REQUESTS_PER_HOUR = 15;
+const SCOPE_LIMITS = {
+  create: 15,
+  love: 30,
+} as const;
+
+export type RateLimitScope = keyof typeof SCOPE_LIMITS;
 
 async function hashIp(rawIp: string, salt: string): Promise<string> {
   const data = new TextEncoder().encode(`${salt}:${rawIp}`);
@@ -15,6 +20,11 @@ function getHourlyWindowKey(now = new Date()): string {
   return now.toISOString().slice(0, 13); // YYYY-MM-DDTHH
 }
 
+function getPruneCutoffWindow(now = new Date()): string {
+  const cutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  return cutoff.toISOString().slice(0, 13);
+}
+
 export interface RateLimitResult {
   allowed: boolean;
   remaining: number;
@@ -27,10 +37,12 @@ export async function checkAndIncrementRateLimit(
   db: D1Database,
   request: Request,
   saltSecret: string | undefined,
+  scope: RateLimitScope = 'create',
 ): Promise<RateLimitResult> {
+  const maxAllowed = SCOPE_LIMITS[scope];
   const ip = request.headers.get('CF-Connecting-IP') ?? 'local-dev';
-  const windowKey = getHourlyWindowKey();
-  const salt = `${saltSecret ?? 'buki-window-salt'}-${windowKey.slice(0, 10)}`;
+  const windowKey = `${scope}:${getHourlyWindowKey()}`;
+  const salt = `${saltSecret ?? 'buki-window-salt'}-${windowKey.slice(0, 17)}`;
   const ipHash = await hashIp(ip, salt);
 
   const row = await db
@@ -46,7 +58,23 @@ export async function checkAndIncrementRateLimit(
 
   const count = row?.request_count ?? 1;
   return {
-    allowed: count <= MAX_REQUESTS_PER_HOUR,
-    remaining: Math.max(0, MAX_REQUESTS_PER_HOUR - count),
+    allowed: count <= maxAllowed,
+    remaining: Math.max(0, maxAllowed - count),
   };
+}
+
+/**
+ * Prevents D1 storage bloat by pruning rate_limits buckets older than 24 hours.
+ * Intended to be passed into `context.waitUntil(...)`.
+ */
+export async function pruneExpiredRateLimits(
+  db: D1Database,
+  scope: RateLimitScope = 'create',
+): Promise<void> {
+  const cutoff = `${scope}:${getPruneCutoffWindow()}`;
+  await db
+    .prepare('DELETE FROM rate_limits WHERE window_key LIKE ? AND window_key < ?')
+    .bind(`${scope}:%`, cutoff)
+    .run()
+    .catch(() => {});
 }

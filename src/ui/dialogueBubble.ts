@@ -1,8 +1,11 @@
 import type { DialogueOutput } from '../dialogue/engine';
-import { createSvgIcon, el, ICONS } from './dom';
+import type { FloristTone } from '../shared/types';
+import { el } from './dom';
+import { PixelFloristCanvas, type FloristMood } from './pixelFlorist';
 
 export class DialogueBubble {
   public readonly element: HTMLElement;
+  private readonly florist: PixelFloristCanvas;
   private readonly nameEl: HTMLElement;
   private readonly tagEl: HTMLElement;
   private readonly textEl: HTMLElement;
@@ -11,14 +14,23 @@ export class DialogueBubble {
   private timerId: number | null = null;
   private readonly reducedMotion: boolean;
 
-  constructor(initial: DialogueOutput) {
+  constructor(initial: DialogueOutput, initialTone: FloristTone = 'sokak', onPoke?: () => void) {
     this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    this.florist = new PixelFloristCanvas(initialTone, onPoke);
     this.nameEl = el('span', { className: 'dialogue-name', text: initial.personaName });
     this.tagEl = el('span', { className: 'dialogue-tag', text: initial.personaBadge });
     this.textEl = el('p', { className: 'dialogue-text' });
 
-    const avatar = el('div', { className: 'dialogue-avatar' }, [createSvgIcon(ICONS.flower, 20)]);
-    const body = el('div', {}, [
+    const avatarFrame = el(
+      'div',
+      {
+        className: 'pixel-florist-frame',
+        title: 'Çiçekçiyi selamlamak için dokun',
+      },
+      [this.florist.canvas],
+    );
+
+    const body = el('div', { className: 'dialogue-body' }, [
       el('div', { className: 'dialogue-meta' }, [this.nameEl, this.tagEl]),
       this.textEl,
     ]);
@@ -30,13 +42,17 @@ export class DialogueBubble {
         ariaLabel: 'Çiçekçi konuşması',
         onClick: () => this.finishImmediately(),
       },
-      [avatar, body],
+      [avatarFrame, body],
     );
 
-    this.say(initial);
+    this.say(initial, 'happy');
   }
 
-  public say(output: DialogueOutput): void {
+  public setTone(tone: FloristTone): void {
+    this.florist.setTone(tone);
+  }
+
+  public say(output: DialogueOutput, postMood: FloristMood = 'idle'): void {
     this.nameEl.textContent = output.personaName;
     this.tagEl.textContent = output.personaBadge;
     this.fullText = output.text;
@@ -46,29 +62,45 @@ export class DialogueBubble {
       this.timerId = null;
     }
 
+    // Pop animation on new line
+    this.element.classList.remove('is-speaking-pop');
+    void this.element.offsetWidth;
+    this.element.classList.add('is-speaking-pop');
+
     if (this.reducedMotion) {
       this.textEl.textContent = this.fullText;
+      this.florist.setMood(postMood, postMood === 'happy' ? 1600 : undefined);
       return;
     }
 
+    this.florist.setMood('talking');
     let cursor = 0;
     this.textEl.textContent = '';
     this.timerId = window.setInterval(() => {
       cursor += 2;
       if (cursor >= this.fullText.length) {
-        this.finishImmediately();
+        this.finishImmediately(postMood);
       } else {
         this.textEl.textContent = this.fullText.slice(0, cursor);
       }
-    }, 18);
+    }, 20);
   }
 
-  public finishImmediately(): void {
+  public celebrate(): void {
+    this.florist.triggerHappy();
+  }
+
+  public finishImmediately(postMood: FloristMood = 'idle'): void {
     if (this.timerId !== null) {
       window.clearInterval(this.timerId);
       this.timerId = null;
     }
     this.textEl.textContent = this.fullText;
+    if (postMood === 'happy') {
+      this.florist.triggerHappy();
+    } else {
+      this.florist.setMood(postMood);
+    }
   }
 
   public destroy(): void {
@@ -76,5 +108,6 @@ export class DialogueBubble {
       window.clearInterval(this.timerId);
       this.timerId = null;
     }
+    this.florist.destroy();
   }
 }

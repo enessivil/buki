@@ -1,5 +1,5 @@
 import type { CreateBouquetResponse } from '../shared/types';
-import { createSvgIcon, el, ICONS, showToast } from './dom';
+import { buildColorfulText, createLiquidOrb, createSvgIcon, el, ICONS, showToast } from './dom';
 
 export interface ShareModalOptions {
   result: CreateBouquetResponse;
@@ -11,9 +11,14 @@ export interface ShareModalOptions {
 export function openShareModal(options: ShareModalOptions): void {
   const { result, recipientName, onOpenSurprise, onExportImage } = options;
 
+  const onKeyDown = (ev: KeyboardEvent): void => {
+    if (ev.key === 'Escape') close();
+  };
   const close = (): void => {
+    document.removeEventListener('keydown', onKeyDown);
     backdrop.remove();
   };
+  document.addEventListener('keydown', onKeyDown);
 
   const urlInput = el('input', {
     className: 'text-input',
@@ -45,16 +50,14 @@ export function openShareModal(options: ShareModalOptions): void {
     text:
       result.mode === 'd1'
         ? 'Kısa Link · WhatsApp Önizlemeli (Cloudflare D1)'
-        : 'Hızlı Çevrimdışı Link · Veriler Linke Gömülü',
+        : 'Hızlı Gizli Link · Veriler Yalnızca Linke Gömülü (0 Sunucu)',
   });
 
+  const titleEl = el('h2', { className: 'envelope-title' });
+  titleEl.appendChild(buildColorfulText('Buket Sarıldı ve Mühürlendi!', 'words'));
+
   const card = el('div', { className: 'modal-card' }, [
-    el('div', { className: 'inline-row' }, [
-      el('h2', {
-        text: 'Buket Sarıldı ve Mühürlendi',
-        className: 'envelope-title',
-      }),
-    ]),
+    titleEl,
     el('p', {
       className: 'envelope-sub',
       text: `Bu buket için 0 çiçek koparıldı, 0 gr ambalaj harcandı. (${result.flowersSaved} dijital çiçek hazırlandı.)`,
@@ -68,7 +71,7 @@ export function openShareModal(options: ShareModalOptions): void {
           type: 'button',
           onClick: () => void copyLink(),
         },
-        [createSvgIcon(ICONS.copy, 15), 'Linki Kopyala'],
+        [createLiquidOrb(ICONS.copy, 13), 'Linki Kopyala'],
       ),
       el(
         'a',
@@ -101,6 +104,10 @@ export function openShareModal(options: ShareModalOptions): void {
         [createSvgIcon(ICONS.download, 14), '1:1 Kare PNG'],
       ),
     ]),
+    el('p', {
+      className: 'input-hint',
+      text: 'Not: Paylaştığın yazı, çizim ve bağlantıların tüm hukuki sorumluluğu göndericiye aittir.',
+    }),
     el('div', { className: 'inline-row' }, [
       el(
         'button',
@@ -126,6 +133,9 @@ export function openShareModal(options: ShareModalOptions): void {
     ]),
   ]);
 
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-modal', 'true');
+  card.setAttribute('aria-label', 'Buket Paylaşım Penceresi');
   card.style.display = 'flex';
   card.style.flexDirection = 'column';
   card.style.gap = '14px';

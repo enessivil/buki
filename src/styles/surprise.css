@@ -6,7 +6,8 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 16px;
+  padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
 
 .surprise-topbar {
@@ -41,13 +42,13 @@
 }
 
 .note-card {
-  width: min(460px, 100%);
+  width: min(470px, 100%);
   border-radius: var(--radius-lg);
   padding: 18px 20px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  animation: riseIn 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: cinematicFadeUp 0.7s var(--ease-cinematic) both;
 }
 
 .note-card-header {
@@ -58,20 +59,22 @@
 }
 
 .note-recipient {
-  font-size: 11px;
+  font-family: var(--font-display);
+  font-size: 14px;
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--playful-0);
 }
 
 .note-body {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 22px;
+  font-size: clamp(19px, 3vw, 24px);
   font-weight: 600;
-  line-height: 1.38;
+  line-height: 1.4;
   white-space: pre-wrap;
+  word-break: break-word;
   color: var(--text-primary);
 }
 
@@ -88,6 +91,13 @@
   font-size: 13px;
   font-weight: 600;
   color: var(--text-secondary);
+}
+
+.note-ugc-notice {
+  font-size: 11px;
+  color: var(--text-muted);
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 8px;
 }
 
 .music-card {
@@ -132,7 +142,14 @@
   gap: 8px;
 }
 
-/* Sealed Wax Envelope Curtain */
+.surprise-bottom-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+/* Sealed Wax Envelope Curtain with Cinematic Iris Dissolve */
 .seal-curtain {
   position: fixed;
   inset: 0;
@@ -141,9 +158,10 @@
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: radial-gradient(circle at 50% 42%, rgba(28, 18, 36, 0.92), rgba(5, 6, 10, 0.98));
+  background: radial-gradient(circle at 50% 42%, rgba(28, 18, 38, 0.94), rgba(5, 6, 10, 0.99));
   backdrop-filter: blur(22px);
-  transition: opacity 0.65s ease, transform 0.65s ease;
+  -webkit-backdrop-filter: blur(22px);
+  transition: opacity 0.72s var(--ease-cinematic), transform 0.72s var(--ease-cinematic), filter 0.72s ease;
 }
 
 [data-theme='paper'] .seal-curtain {
@@ -152,13 +170,14 @@
 
 .seal-curtain.is-opening {
   opacity: 0;
-  transform: scale(1.04);
+  transform: scale(1.06);
+  filter: blur(10px);
   pointer-events: none;
 }
 
 .envelope-card {
-  width: min(420px, 100%);
-  border-radius: 28px;
+  width: min(440px, 100%);
+  border-radius: 30px;
   padding: 36px 28px;
   text-align: center;
   position: relative;
@@ -166,6 +185,7 @@
   flex-direction: column;
   align-items: center;
   gap: 16px;
+  animation: cinematicPop 0.55s var(--ease-spring);
 }
 
 .ribbon-hairline {
@@ -176,48 +196,64 @@
   height: 1px;
   background: linear-gradient(90deg, transparent, var(--border-strong), transparent);
   pointer-events: none;
-  opacity: 0.4;
+  opacity: 0.45;
 }
 
 .wax-seal {
-  width: 82px;
-  height: 82px;
+  width: 86px;
+  height: 86px;
   border-radius: 50%;
-  background: radial-gradient(circle at 32% 30%, var(--accent), color-mix(in srgb, var(--accent) 55%, #190612));
+  background: radial-gradient(circle at 32% 30%, var(--accent), var(--seal-dark));
   box-shadow:
-    0 12px 32px var(--accent-soft),
-    inset 0 2px 6px rgba(255, 255, 255, 0.35),
-    inset 0 -4px 10px rgba(0, 0, 0, 0.35);
+    0 14px 36px var(--accent-soft),
+    inset 0 2px 6px rgba(255, 255, 255, 0.42),
+    inset 0 -4px 12px rgba(0, 0, 0, 0.42);
   display: flex;
   align-items: center;
   justify-content: center;
   color: #fffaf6;
   font-family: var(--font-display);
-  font-size: 30px;
-  font-weight: 700;
+  font-size: 32px;
+  font-weight: 800;
   letter-spacing: 0.04em;
   animation: sealPulse 2.8s ease-in-out infinite;
+}
+
+.seal-shockwave {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 90px;
+  height: 90px;
+  margin-left: -45px;
+  margin-top: -45px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 28px var(--accent);
+  pointer-events: none;
+  z-index: 45;
+  animation: shockwaveExpand 0.85s var(--ease-cinematic) forwards;
 }
 
 .envelope-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 34px;
-  font-weight: 600;
+  font-size: clamp(26px, 4.5vw, 35px);
+  font-weight: 800;
   line-height: 1.15;
 }
 
 .envelope-sub {
   margin: 0;
   font-size: 13.5px;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--text-secondary);
 }
 
 .envelope-cta {
   margin-top: 8px;
-  padding: 13px 28px;
-  font-size: 15px;
+  padding: 11px 24px 11px 10px;
+  font-size: 16px;
 }
 
 .floriography-drawer {
@@ -225,12 +261,14 @@
   top: 68px;
   right: 16px;
   z-index: 30;
-  width: min(330px, calc(100vw - 32px));
+  width: min(340px, calc(100vw - 32px));
+  max-height: 62vh;
   max-height: 62dvh;
   overflow-y: auto;
   border-radius: var(--radius-lg);
   padding: 16px;
   pointer-events: auto;
+  animation: cinematicPop 0.3s var(--ease-spring);
 }
 
 .floriography-item {
@@ -248,31 +286,33 @@
     transform: scale(1);
   }
   50% {
-    transform: scale(1.05);
+    transform: scale(1.06);
   }
 }
 
-@keyframes riseIn {
-  from {
-    opacity: 0;
-    transform: translateY(18px);
+@keyframes shockwaveExpand {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.9;
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+  100% {
+    transform: scale(12);
+    opacity: 0;
   }
 }
 
 @media (max-width: 720px) {
   .surprise-shell {
-    padding: 12px;
+    padding: max(10px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)) 12px;
   }
 
-  .note-body {
-    font-size: 19px;
+  .surprise-bottom-right {
+    align-items: flex-start;
+    width: 100%;
   }
 
-  .envelope-title {
-    font-size: 28px;
+  .eco-stamp {
+    font-size: 11px;
+    padding: 7px 12px;
   }
 }

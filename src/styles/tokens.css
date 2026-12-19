@@ -1,69 +1,153 @@
 :root {
-  --font-display: 'Cormorant Garamond', Georgia, serif;
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-hand: 'Caveat', cursive;
+  --font-display: 'Sour Gummy', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-hand: 'Caveat', 'Sour Gummy', cursive;
+
+  --ease-cinematic: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 
   --bg-base: #05060a;
-  --surface-glass: rgba(12, 14, 22, 0.74);
-  --surface-elevated: rgba(20, 24, 38, 0.86);
-  --surface-chip: rgba(255, 255, 255, 0.06);
-  --surface-chip-hover: rgba(255, 255, 255, 0.12);
-  --border-subtle: rgba(255, 255, 255, 0.11);
-  --border-strong: rgba(255, 255, 255, 0.22);
+  --surface-glass: rgba(14, 17, 28, 0.72);
+  --surface-elevated: rgba(20, 24, 38, 0.88);
+  --surface-chip: rgba(255, 255, 255, 0.08);
+  --surface-chip-hover: rgba(255, 255, 255, 0.14);
+  --border-subtle: rgba(255, 255, 255, 0.14);
+  --border-strong: rgba(255, 255, 255, 0.28);
 
-  --text-primary: #f6f4ef;
-  --text-secondary: rgba(246, 244, 239, 0.72);
-  --text-muted: rgba(246, 244, 239, 0.48);
+  --text-primary: #f7f4ee;
+  --text-secondary: rgba(247, 244, 238, 0.76);
+  --text-muted: rgba(247, 244, 238, 0.52);
 
-  --accent: #ff82ad;
-  --accent-soft: rgba(255, 130, 173, 0.18);
-  --accent-text: #160910;
+  /* Liquid Glass button surfaces */
+  --glass-btn-bg: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.2) 0%,
+    rgba(255, 255, 255, 0.08) 52%,
+    rgba(255, 255, 255, 0.13) 100%
+  );
+  --glass-btn-bg-hover: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.29) 0%,
+    rgba(255, 255, 255, 0.13) 52%,
+    rgba(255, 255, 255, 0.2) 100%
+  );
+  --glass-btn-primary-bg: linear-gradient(
+    180deg,
+    rgba(255, 166, 198, 0.42) 0%,
+    rgba(255, 118, 166, 0.24) 52%,
+    rgba(181, 140, 255, 0.3) 100%
+  );
+  --glass-btn-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.62),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.34),
+    0 10px 26px rgba(0, 0, 0, 0.38);
+  --glass-btn-shadow-hover:
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.8),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.28),
+    0 14px 32px rgba(0, 0, 0, 0.46);
+  --glass-specular: rgba(255, 255, 255, 0.32);
+
+  /* Multicolor joyful palette inspired by relaxed imperfect sans aesthetic */
+  --playful-0: #f3a69e; /* blush coral */
+  --playful-1: #8bc7ec; /* sky blue */
+  --playful-2: #f5a254; /* warm tangerine */
+  --playful-3: #b3cc57; /* lively olive */
+  --playful-4: #7bb4ff; /* cornflower */
+  --playful-5: #f2859a; /* berry rose */
+
+  --accent: #ff8ab4;
+  --accent-soft: rgba(255, 138, 180, 0.2);
+  --accent-text: #fff9fb;
+  --seal-dark: #4a1228;
   --eco: #6ee0b2;
   --eco-soft: rgba(110, 224, 178, 0.14);
-  --danger: #ff6b7d;
+  --danger: #ff7385;
 
-  --radius-sm: 10px;
-  --radius-md: 16px;
-  --radius-lg: 22px;
+  --radius-sm: 12px;
+  --radius-md: 18px;
+  --radius-lg: 24px;
   --radius-pill: 999px;
-  --shadow-float: 0 18px 48px rgba(0, 0, 0, 0.48);
+  --shadow-float: 0 20px 52px rgba(0, 0, 0, 0.5);
 }
 
 [data-theme='paper'] {
-  --bg-base: #f4ece0;
-  --surface-glass: rgba(250, 244, 235, 0.84);
+  --bg-base: #f5ede0;
+  --surface-glass: rgba(251, 245, 236, 0.84);
   --surface-elevated: rgba(255, 251, 245, 0.94);
   --surface-chip: rgba(54, 42, 32, 0.06);
   --surface-chip-hover: rgba(54, 42, 32, 0.12);
-  --border-subtle: rgba(54, 42, 32, 0.12);
-  --border-strong: rgba(54, 42, 32, 0.24);
+  --border-subtle: rgba(54, 42, 32, 0.14);
+  --border-strong: rgba(54, 42, 32, 0.26);
 
-  --text-primary: #241c16;
-  --text-secondary: rgba(36, 28, 22, 0.72);
-  --text-muted: rgba(36, 28, 22, 0.52);
+  --text-primary: #261d17;
+  --text-secondary: rgba(38, 29, 23, 0.76);
+  --text-muted: rgba(38, 29, 23, 0.56);
+
+  --glass-btn-bg: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.86) 0%,
+    rgba(244, 236, 224, 0.62) 55%,
+    rgba(255, 255, 255, 0.72) 100%
+  );
+  --glass-btn-bg-hover: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(248, 240, 228, 0.78) 55%,
+    rgba(255, 255, 255, 0.88) 100%
+  );
+  --glass-btn-primary-bg: linear-gradient(
+    180deg,
+    rgba(237, 134, 162, 0.44) 0%,
+    rgba(222, 108, 128, 0.3) 55%,
+    rgba(232, 132, 53, 0.28) 100%
+  );
+  --glass-btn-shadow:
+    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.95),
+    inset 0 -1px 2px rgba(96, 72, 50, 0.18),
+    0 8px 20px rgba(72, 52, 34, 0.12);
+  --glass-btn-shadow-hover:
+    inset 0 2px 2px rgba(255, 255, 255, 1),
+    inset 0 -1px 2px rgba(96, 72, 50, 0.2),
+    0 12px 26px rgba(72, 52, 34, 0.18);
+  --glass-specular: rgba(255, 255, 255, 0.75);
+
+  /* Rich botanical ink colors matching the warm cream paper reference image */
+  --playful-0: #d96b68;
+  --playful-1: #4e8fc4;
+  --playful-2: #d97329;
+  --playful-3: #6c7d24;
+  --playful-4: #437cd6;
+  --playful-5: #436e46;
 
   --accent: #b83b65;
-  --accent-soft: rgba(184, 59, 101, 0.13);
-  --accent-text: #fffaf6;
+  --accent-soft: rgba(184, 59, 101, 0.14);
+  --accent-text: #261d17;
+  --seal-dark: #631c36;
   --eco: #2d7d5f;
   --eco-soft: rgba(45, 125, 95, 0.12);
-  --shadow-float: 0 18px 40px rgba(48, 34, 22, 0.14);
+  --shadow-float: 0 20px 44px rgba(52, 36, 22, 0.15);
 }
 
 [data-theme='aurora'] {
   --bg-base: #050c1a;
-  --surface-glass: rgba(8, 19, 36, 0.76);
-  --surface-elevated: rgba(13, 28, 52, 0.88);
+  --surface-glass: rgba(8, 20, 38, 0.76);
+  --surface-elevated: rgba(13, 30, 56, 0.9);
   --accent: #63dfff;
-  --accent-soft: rgba(99, 223, 255, 0.16);
-  --accent-text: #04151e;
+  --accent-soft: rgba(99, 223, 255, 0.18);
+  --glass-btn-primary-bg: linear-gradient(
+    180deg,
+    rgba(130, 232, 255, 0.36) 0%,
+    rgba(90, 170, 255, 0.22) 55%,
+    rgba(155, 130, 255, 0.28) 100%
+  );
+  --seal-dark: #0e3854;
 }
 
 [data-theme='velvet'] {
   --bg-base: #13070d;
-  --surface-glass: rgba(28, 11, 20, 0.78);
-  --surface-elevated: rgba(42, 16, 30, 0.9);
-  --accent: #ff77a5;
-  --accent-soft: rgba(255, 119, 165, 0.18);
-  --accent-text: #1c0710;
+  --surface-glass: rgba(30, 12, 22, 0.78);
+  --surface-elevated: rgba(44, 17, 32, 0.92);
+  --accent: #ff7ba9;
+  --accent-soft: rgba(255, 123, 169, 0.2);
+  --seal-dark: #4f0e28;
 }

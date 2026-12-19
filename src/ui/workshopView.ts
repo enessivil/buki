@@ -29,7 +29,16 @@ import type {
 import { computeFloriography, parseMusicLink, sanitizeMonogram } from '../shared/validation';
 import { fetchGlobalStats, saveBouquetHybrid } from '../storage/apiClient';
 import { DialogueBubble } from './dialogueBubble';
-import { createSvgIcon, el, ICONS, showToast } from './dom';
+import {
+  buildColorfulText,
+  createLiquidOrb,
+  createSvgIcon,
+  el,
+  ICONS,
+  showToast,
+} from './dom';
+import { openLegalModal } from './legalModal';
+import { type FloristMood } from './pixelFlorist';
 import { openShareModal } from './shareModal';
 
 const DRAFT_STORAGE_KEY = 'buki_workshop_draft_v1';
@@ -65,6 +74,8 @@ export class WorkshopView {
   private idleTimer: number | null = null;
   private lastAddedSpecies?: FlowerSpecies;
   private repeatSpeciesCount = 0;
+  private lastShareAt = 0;
+  private lastExportAt = 0;
 
   private readonly shell: HTMLElement;
   private readonly tabBody: HTMLElement;
@@ -99,7 +110,7 @@ export class WorkshopView {
           drawings: [...this.config.drawings, stroke],
         };
         this.syncEngine();
-        this.emitDialogue('DRAWING_ADDED');
+        this.emitDialogue('DRAWING_ADDED', 'happy');
         if (this.activeTab === 'decorate') this.renderActiveTab();
       },
       onMoveCharm: (id, x, y) => {
@@ -130,35 +141,57 @@ export class WorkshopView {
       personaName: 'Usta Çiçekçi',
       personaBadge: 'Samimi Tezgâh',
     };
-    this.bubble = new DialogueBubble(initLine);
+    this.bubble = new DialogueBubble(initLine, 'sokak', () => {
+      this.renderer.emitCelebrationBurst();
+      showToast(
+        this.dialogue.getTone() === 'sokak'
+          ? 'Çiçekçi el sallıyor: "Buyur canım, ne saralım?"'
+          : 'Atölye çiçekçisi gülümseyerek selam veriyor.',
+      );
+    });
 
-    // Top bar: brand + live eco stats + florist tone switcher
+    // Top bar: multicolor playful brand + live eco stats + florist tone switcher
     this.statsText = el('span', { text: '0 çiçek koparıldı · 0 gr ambalaj' });
     const statsPill = el('div', { className: 'pill-badge' }, [
       el('span', { className: 'eco-dot' }),
       this.statsText,
     ]);
 
+    const brandTitle = el('div', { className: 'brand-title' });
+    brandTitle.appendChild(buildColorfulText('Buki', 'letters'));
+
     const toneSwitch = this.buildToneSwitch();
     const topbar = el('header', { className: 'workshop-topbar' }, [
       el('div', { className: 'brand-mark glass-panel' }, [
         createSvgIcon(ICONS.flower, 20),
-        el('div', {}, [
-          el('div', { className: 'brand-title', text: 'Buki' }),
-          el('div', { className: 'brand-sub', text: '3B Dijital Çiçekçi' }),
-        ]),
+        el('div', {}, [brandTitle, el('div', { className: 'brand-sub', text: '3B Dijital Çiçekçi' })]),
       ]),
-      el('div', { className: 'topbar-right' }, [statsPill, toneSwitch]),
+      el('div', { className: 'topbar-right' }, [
+        statsPill,
+        toneSwitch,
+        el(
+          'button',
+          {
+            className: 'btn btn-sm',
+            type: 'button',
+            ariaLabel: 'Yasal bilgiler ve gizlilik',
+            onClick: () => openLegalModal(),
+          },
+          [createSvgIcon(ICONS.shield, 13), 'Yasal'],
+        ),
+      ]),
     ]);
 
     this.drawBarHolder = el('div');
     const stageHud = el('div', { className: 'stage-hud' }, [
       this.drawBarHolder,
       this.bubble.element,
-      el('div', {
-        className: 'stage-hint',
-        text: 'Buketi 3B döndürmek için sürükle · Yakınlaştırmak için kaydır · Süsleri doğrudan taşı',
-      }),
+      el('div', { className: 'stage-footer-row' }, [
+        el('div', {
+          className: 'stage-hint',
+          text: 'Buketi 3B döndürmek için sürükle · Yakınlaştırmak için kaydır · Piksel çiçekçiye tıkla',
+        }),
+      ]),
     ]);
 
     // Right / bottom studio panel
@@ -206,7 +239,7 @@ export class WorkshopView {
           className: 'btn',
           type: 'button',
           onClick: () => {
-            this.emitDialogue('PREVIEW_OPENED');
+            this.emitDialogue('PREVIEW_OPENED', 'happy');
             this.audio.stop();
             this.options.onPreview(this.getPayload());
           },
@@ -220,7 +253,7 @@ export class WorkshopView {
           type: 'button',
           onClick: () => void this.handleShare(),
         },
-        [createSvgIcon(ICONS.share, 15), 'Buketi Sar & Paylaş'],
+        [createLiquidOrb(ICONS.sparkle, 14), 'Buketi Sar & Paylaş'],
       ),
     ]);
 
@@ -284,17 +317,19 @@ export class WorkshopView {
     };
   }
 
-  private emitDialogue(event: DialogueEvent): void {
+  private emitDialogue(event: DialogueEvent, mood: FloristMood = 'idle'): void {
     const res = this.dialogue.dispatch(event, this.buildDialogueContext());
     if (res) {
-      this.bubble.say(res);
+      this.bubble.say(res, mood);
+    } else if (mood === 'happy') {
+      this.bubble.celebrate();
     }
   }
 
   private resetIdleTimer(): void {
     if (this.idleTimer !== null) window.clearTimeout(this.idleTimer);
     this.idleTimer = window.setTimeout(() => {
-      this.emitDialogue('IDLE_NUDGE');
+      this.emitDialogue('IDLE_NUDGE', 'thinking');
     }, 26000);
   }
 
@@ -322,8 +357,9 @@ export class WorkshopView {
           if (this.dialogue.getTone() === t.id) return;
           btns.forEach((b) => b.classList.remove('is-active'));
           btn.classList.add('is-active');
+          this.bubble.setTone(t.id);
           const out = this.dialogue.setTone(t.id, this.buildDialogueContext());
-          this.bubble.say(out);
+          this.bubble.say(out, 'happy');
         },
       });
       btns.push(btn);
@@ -384,12 +420,15 @@ export class WorkshopView {
           if (this.activeTab === 'decorate') this.renderActiveTab();
         },
       }),
-      el('button', {
-        className: 'btn btn-sm btn-primary',
-        type: 'button',
-        text: 'Bitir',
-        onClick: () => this.setMode('orbit'),
-      }),
+      el(
+        'button',
+        {
+          className: 'btn btn-sm btn-primary',
+          type: 'button',
+          onClick: () => this.setMode('orbit'),
+        },
+        [createLiquidOrb(ICONS.pen, 11), 'Bitir'],
+      ),
     ]);
 
     this.drawBarHolder.appendChild(bar);
@@ -498,11 +537,14 @@ export class WorkshopView {
           };
           this.syncEngine();
           this.renderer.replayGrowth(0.75);
-          this.emitDialogue('SHUFFLE_SEED');
+          this.emitDialogue('SHUFFLE_SEED', 'happy');
         },
       },
       [createSvgIcon(ICONS.refresh, 13), 'Dizilimi Yenile'],
     );
+
+    const florTitle = el('div', { className: 'floriography-title' });
+    florTitle.appendChild(buildColorfulText(floriography.headline, 'words'));
 
     this.tabBody.replaceChildren(
       el('div', {}, [
@@ -534,7 +576,7 @@ export class WorkshopView {
       ]),
       el('div', { className: 'floriography-box' }, [
         el('div', { className: 'floriography-label', text: 'Çiçeklerin Dili' }),
-        el('div', { className: 'floriography-title', text: floriography.headline }),
+        florTitle,
       ]),
     );
   }
@@ -560,7 +602,7 @@ export class WorkshopView {
             }
             this.syncEngine();
             this.renderer.replayGrowth(0.45);
-            this.emitDialogue('RECIPE_APPLIED');
+            this.emitDialogue('RECIPE_APPLIED', 'happy');
             showToast(`"${recipe.name}" tarifi tezgâha alındı!`);
           },
         },
@@ -591,7 +633,6 @@ export class WorkshopView {
   }
 
   private renderDecorateTab(): void {
-    // 1. Canvas interaction mode switch
     const modeRow = el('div', { className: 'option-grid-3' }, [
       el('button', {
         className: `option-pill ${this.interactionMode === 'orbit' ? 'is-active' : ''}`,
@@ -613,7 +654,6 @@ export class WorkshopView {
       }),
     ]);
 
-    // Color picker for drawing / charms / labels
     const swatchRow = el('div', { className: 'swatch-row' });
     for (const c of COLOR_CATALOG) {
       const btn = el('button', {
@@ -631,7 +671,6 @@ export class WorkshopView {
       swatchRow.appendChild(btn);
     }
 
-    // Brush actions
     const drawingControls = el('div', { className: 'inline-row' }, [
       el('button', {
         className: `btn btn-sm ${this.brushSize <= 0.95 ? 'btn-primary' : ''}`,
@@ -676,7 +715,6 @@ export class WorkshopView {
       }),
     ]);
 
-    // 2. 3D Point-Line Charms
     const charmGrid = el('div', { className: 'option-grid-3' });
     for (const ch of CHARM_CATALOG) {
       charmGrid.appendChild(
@@ -707,7 +745,7 @@ export class WorkshopView {
               ],
             };
             this.syncEngine();
-            this.emitDialogue('CHARM_ADDED');
+            this.emitDialogue('CHARM_ADDED', 'happy');
             this.renderDecorateTab();
           },
         }),
@@ -737,7 +775,6 @@ export class WorkshopView {
       );
     });
 
-    // 3. Floating Calligraphic Text Labels
     const labelInput = el('input', {
       className: 'text-input',
       type: 'text',
@@ -769,7 +806,7 @@ export class WorkshopView {
       };
       labelInput.value = '';
       this.syncEngine();
-      this.emitDialogue('LABEL_ADDED');
+      this.emitDialogue('LABEL_ADDED', 'happy');
       this.renderDecorateTab();
     };
 
@@ -844,12 +881,15 @@ export class WorkshopView {
         fontRow,
         el('div', { className: 'inline-row' }, [
           labelInput,
-          el('button', {
-            className: 'btn btn-primary btn-sm',
-            type: 'button',
-            text: 'Ekle',
-            onClick: addLabel,
-          }),
+          el(
+            'button',
+            {
+              className: 'btn btn-primary btn-sm',
+              type: 'button',
+              onClick: addLabel,
+            },
+            [createLiquidOrb(ICONS.sparkle, 11), 'Ekle'],
+          ),
         ]),
         activeLabelsRow.childElementCount > 0 ? activeLabelsRow : null,
       ]),
@@ -867,7 +907,7 @@ export class WorkshopView {
           onClick: () => {
             this.config = { ...this.config, theme: th.id };
             this.syncEngine();
-            this.emitDialogue('THEME_CHANGED');
+            this.emitDialogue('THEME_CHANGED', 'happy');
             this.renderAtmosphereTab();
           },
         }),
@@ -884,7 +924,7 @@ export class WorkshopView {
           onClick: () => {
             this.config = { ...this.config, wrap: wr.id };
             this.syncEngine();
-            this.emitDialogue('WRAP_CHANGED');
+            this.emitDialogue('WRAP_CHANGED', 'happy');
             this.renderAtmosphereTab();
           },
         }),
@@ -949,7 +989,7 @@ export class WorkshopView {
           onClick: () => {
             this.config = { ...this.config, musicPreset: m.id };
             this.syncEngine();
-            this.emitDialogue('MUSIC_CHANGED');
+            this.emitDialogue('MUSIC_CHANGED', 'happy');
             if (this.audioPreviewPlaying) {
               void this.audio.start(m.id);
               if (m.id === 'sessiz') this.audioPreviewPlaying = false;
@@ -996,7 +1036,7 @@ export class WorkshopView {
         linkStatus.className = 'input-hint is-ok';
         linkStatus.textContent =
           parsed.provider === 'youtube'
-            ? '✓ YouTube parçası bağlandı (alıcı ekranında gömülü oynatıcı hazır).'
+            ? '✓ YouTube parçası bağlandı (alıcı onaylarsa gömülü oynatıcı açılır).'
             : '✓ Spotify parçası bağlandı.';
       } else {
         linkStatus.className = 'input-hint is-err';
@@ -1016,7 +1056,7 @@ export class WorkshopView {
         this.config = { ...this.config, musicLink: val.trim() };
         updateLinkFeedback(val);
         if (parseMusicLink(val)) {
-          this.emitDialogue('MUSIC_LINK_ADDED');
+          this.emitDialogue('MUSIC_LINK_ADDED', 'happy');
         }
         saveDraft(this.getPayload());
       },
@@ -1183,7 +1223,7 @@ export class WorkshopView {
 
   private addFlower(species: FlowerSpecies): void {
     if (this.config.flowers.length >= LIMITS.MAX_FLOWERS) {
-      this.emitDialogue('BOUQUET_FULL');
+      this.emitDialogue('BOUQUET_FULL', 'thinking');
       showToast(`En fazla ${LIMITS.MAX_FLOWERS} dal eklenebilir.`);
       return;
     }
@@ -1207,24 +1247,28 @@ export class WorkshopView {
       flowers: [...this.config.flowers, { species, color: useColor }],
     };
     this.syncEngine();
-    this.emitDialogue('FLOWER_ADDED');
+    this.emitDialogue('FLOWER_ADDED', 'happy');
     this.renderFlowersTab();
   }
 
   private removeFlower(index: number): void {
     if (this.config.flowers.length <= 1) {
-      this.emitDialogue('BOUQUET_EMPTY');
+      this.emitDialogue('BOUQUET_EMPTY', 'thinking');
       showToast('Bukette en az 1 çiçek kalmalıdır.');
       return;
     }
     const next = this.config.flowers.filter((_, i) => i !== index);
     this.config = { ...this.config, flowers: next };
     this.syncEngine();
-    this.emitDialogue('FLOWER_REMOVED');
+    this.emitDialogue('FLOWER_REMOVED', 'idle');
     this.renderFlowersTab();
   }
 
   private exportImage(format: 'story' | 'square'): void {
+    const now = Date.now();
+    if (now - this.lastExportAt < 1200) return;
+    this.lastExportAt = now;
+
     const floriography = computeFloriography(this.config.flowers);
     const dataUrl = this.renderer.exportPosterDataUrl({
       format,
@@ -1242,6 +1286,10 @@ export class WorkshopView {
   }
 
   private async handleShare(): Promise<void> {
+    const now = Date.now();
+    if (now - this.lastShareAt < 1200) return;
+    this.lastShareAt = now;
+
     if (this.config.musicLink && !parseMusicLink(this.config.musicLink)) {
       this.switchTab('atmosphere');
       showToast('Lütfen geçerli bir YouTube veya Spotify parça linki gir veya alanı boş bırak.');
@@ -1250,7 +1298,7 @@ export class WorkshopView {
 
     try {
       const result = await saveBouquetHybrid(this.getPayload());
-      this.emitDialogue('SHARE_SUCCESS');
+      this.emitDialogue('SHARE_SUCCESS', 'happy');
       void this.loadStats();
       openShareModal({
         result,

@@ -237,7 +237,7 @@ export class BouquetRenderer {
     // Note typography at bottom
     const noteYStart = options.format === 'story' ? outH - 420 : outH - 220;
     octx.globalAlpha = 0.96;
-    octx.font = 'italic 600 40px "Cormorant Garamond", Georgia, serif';
+    octx.font = '600 40px "Sour Gummy", "Plus Jakarta Sans", sans-serif';
     const displayNote =
       options.note || 'Kelimeler yetmediğinde, hiç solmayan nokta ve çizgiler konuşur.';
     const lines = wrapCanvasText(octx, displayNote, outW - 160, 4);

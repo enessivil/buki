@@ -1,15 +1,20 @@
 import { validateBouquetPayload } from '../../src/shared/validation';
 import { generateShortId } from '../_lib/escape';
-import { checkAndIncrementRateLimit } from '../_lib/rateLimit';
+import { checkAndIncrementRateLimit, pruneExpiredRateLimits } from '../_lib/rateLimit';
+import { isAllowedMutatingOrigin } from '../_lib/security';
 import { verifyTurnstileIfConfigured } from '../_lib/turnstile';
 import { jsonResponse, type Env } from '../_lib/types';
 
-const MAX_BODY_BYTES = 32_768;
+const MAX_BODY_BYTES = 24_576;
 
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const db = context.env.DB;
   if (!db) {
     return jsonResponse({ error: 'Veritabanı bağlı değil.' }, 503);
+  }
+
+  if (!isAllowedMutatingOrigin(context.request)) {
+    return jsonResponse({ error: 'Geçersiz istek kaynağı.' }, 403);
   }
 
   const contentLength = Number(context.request.headers.get('content-length') ?? '0');
@@ -33,6 +38,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return jsonResponse({ error: 'Geçersiz JSON gövdesi.' }, 400);
   }
 
+  // Anti-bot honeypot trap: automated bots filling hidden fields are rejected cleanly
+  if (typeof body.website === 'string' && body.website.trim().length > 0) {
+    return jsonResponse({ error: 'İstek reddedildi.' }, 400);
+  }
+
   // Optional Turnstile anti-bot check
   const turnstileOk = await verifyTurnstileIfConfigured(
     context.env.TURNSTILE_SECRET_KEY,
@@ -43,8 +53,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return jsonResponse({ error: 'Güvenlik doğrulaması başarısız oldu.' }, 403);
   }
 
-  // Privacy-first hashed IP rate limit
-  const rate = await checkAndIncrementRateLimit(db, context.request, context.env.IP_HASH_SALT);
+  // Privacy-first hashed IP rate limit + non-blocking expired bucket cleanup
+  const rate = await checkAndIncrementRateLimit(
+    db,
+    context.request,
+    context.env.IP_HASH_SALT,
+    'create',
+  );
+  context.waitUntil(pruneExpiredRateLimits(db, 'create'));
   if (!rate.allowed) {
     return jsonResponse(
       { error: 'Çok fazla buket oluşturuldu. Lütfen biraz sonra tekrar dene.' },

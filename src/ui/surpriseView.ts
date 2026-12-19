@@ -2,7 +2,15 @@ import { ProceduralAudioEngine } from '../audio/synth';
 import { BouquetRenderer } from '../engine/renderer';
 import type { BouquetPayload, SealConfig } from '../shared/types';
 import { computeFloriography, parseMusicLink } from '../shared/validation';
-import { createSvgIcon, el, ICONS, showToast } from './dom';
+import {
+  buildColorfulText,
+  createLiquidOrb,
+  createSvgIcon,
+  el,
+  ICONS,
+  showToast,
+} from './dom';
+import { openLegalModal } from './legalModal';
 
 export interface SurpriseViewOptions {
   container: HTMLElement;
@@ -22,6 +30,7 @@ export class SurpriseView {
   private hasLoved = false;
   private floriographyOpen = false;
   private noteCollapsed = false;
+  private lastExportAt = 0;
 
   constructor(options: SurpriseViewOptions) {
     const { container, payload, bouquetId, initialLoves = 0, isPreview = false } = options;
@@ -75,6 +84,9 @@ export class SurpriseView {
     floriographyDrawer.style.display = 'none';
 
     const downloadPoster = (format: 'story' | 'square'): void => {
+      const now = Date.now();
+      if (now - this.lastExportAt < 1200) return;
+      this.lastExportAt = now;
       const dataUrl = this.renderer.exportPosterDataUrl({
         format,
         note: payload.note,
@@ -90,10 +102,13 @@ export class SurpriseView {
       showToast(format === 'story' ? '9:16 Story hatıra kartı indirildi!' : 'Kare hatıra kartı indirildi!');
     };
 
+    const brandWordmark = el('span', { className: 'brand-title' });
+    brandWordmark.appendChild(buildColorfulText('Buki', 'letters'));
+
     const topbar = el('header', { className: 'surprise-topbar' }, [
       el('div', { className: 'brand-mark glass-panel' }, [
         createSvgIcon(ICONS.flower, 18),
-        el('span', { className: 'brand-title', text: 'Buki' }),
+        brandWordmark,
       ]),
       el('div', { className: 'surprise-actions' }, [
         payload.config.musicPreset !== 'sessiz' ? muteBtn : null,
@@ -137,7 +152,7 @@ export class SurpriseView {
             type: 'button',
             onClick: () => options.onBackToWorkshop(),
           },
-          [isPreview ? 'Tezgâha Dön' : 'Sen de Hazırla'],
+          [createLiquidOrb(ICONS.flower, 12), isPreview ? 'Tezgâha Dön' : 'Sen de Hazırla'],
         ),
       ]),
     ]);
@@ -172,7 +187,7 @@ export class SurpriseView {
       [createSvgIcon(ICONS.heart, 14), loveLabel],
     );
 
-    // Optional external YouTube / Spotify minimalist card
+    // Optional external YouTube / Spotify minimalist card (strict click-to-load consent)
     let musicCard: HTMLElement | null = null;
     if (parsedMusic) {
       let playerOpen = false;
@@ -198,14 +213,14 @@ export class SurpriseView {
               iframe.title =
                 parsedMusic.provider === 'youtube' ? 'YouTube Müzik Oynatıcı' : 'Spotify Oynatıcı';
               frameHolder.replaceChildren(iframe);
-              togglePlayBtn.textContent = 'Oynatıcıyı Gizle';
+              togglePlayBtn.replaceChildren(createLiquidOrb(ICONS.music, 12), 'Oynatıcıyı Gizle');
             } else {
               frameHolder.replaceChildren();
-              togglePlayBtn.textContent = 'Burada Dinle';
+              togglePlayBtn.replaceChildren(createLiquidOrb(ICONS.music, 12), 'Burada Dinle');
             }
           },
         },
-        ['Burada Dinle'],
+        [createLiquidOrb(ICONS.music, 12), 'Burada Dinle'],
       );
 
       musicCard = el('div', { className: 'music-card' }, [
@@ -231,11 +246,15 @@ export class SurpriseView {
             ),
           ]),
         ]),
+        el('span', {
+          className: 'input-hint',
+          text: 'Harici oynatıcı yalnızca "Burada Dinle" düğmesine tıkladığında yüklenir.',
+        }),
         frameHolder,
       ]);
     }
 
-    // Editorial note card
+    // Editorial note card + explicit UGC disclaimer
     const noteBodyWrap = el('div', {}, [
       el('p', {
         className: 'note-body',
@@ -251,6 +270,10 @@ export class SurpriseView {
         loveBtn,
       ]),
       musicCard,
+      el('div', {
+        className: 'note-ugc-notice',
+        text: 'Bu mesaj ve süslemeler gönderici tarafından oluşturulmuştur; Buki kullanıcı içeriklerinden sorumlu değildir.',
+      }),
     ]);
 
     const collapseNoteBtn = el('button', {
@@ -282,19 +305,35 @@ export class SurpriseView {
       }),
     ]);
 
+    const legalBtn = el(
+      'button',
+      {
+        className: 'btn btn-sm',
+        type: 'button',
+        onClick: () => openLegalModal(),
+      },
+      [createSvgIcon(ICONS.shield, 13), 'Yasal & Gizlilik'],
+    );
+
     const shell = el('div', { className: 'surprise-shell' }, [
       topbar,
       floriographyDrawer,
-      el('div', { className: 'surprise-bottom' }, [noteCard, ecoStamp]),
+      el('div', { className: 'surprise-bottom' }, [
+        noteCard,
+        el('div', { className: 'surprise-bottom-right' }, [legalBtn, ecoStamp]),
+      ]),
     ]);
     shell.style.opacity = '0';
-    shell.style.transition = 'opacity 0.6s ease 0.25s';
+    shell.style.transition = 'opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.22s';
 
-    // Stage 1: Sealed Wax Envelope Curtain
+    // Stage 1: Sealed Wax Envelope Curtain with multicolor Sour Gummy headline
     const sealBadge = renderWaxSeal(payload.config.seal);
-    const envelopeTitle = payload.recipientName
+    const envelopeTitleText = payload.recipientName
       ? `${payload.recipientName}, sana bir demet sürpriz var...`
       : 'Sana bir demet sürpriz var...';
+    const envelopeTitleEl = el('h1', { className: 'envelope-title' });
+    envelopeTitleEl.appendChild(buildColorfulText(envelopeTitleText, 'words'));
+
     const envelopeSub = payload.senderName
       ? `${payload.senderName} senin için doğaya zarar vermeden, hiç solmayan bir buket hazırladı.`
       : 'Senin için doğaya zarar vermeden, nokta ve çizgilerden filizlenen bir buket hazırlandı.';
@@ -305,27 +344,32 @@ export class SurpriseView {
         className: 'btn btn-primary envelope-cta',
         type: 'button',
         onClick: () => {
+          // Cinematic expanding shockwave ring
+          const ring = el('div', { className: 'seal-shockwave' });
+          document.body.appendChild(ring);
+          window.setTimeout(() => ring.remove(), 900);
+
           curtain.classList.add('is-opening');
           shell.style.opacity = '1';
           // Solves mobile autoplay restrictions immediately on tap
           void this.audio.start(payload.config.musicPreset);
-          this.renderer.replayGrowth(0.3);
+          this.renderer.replayGrowth(0.32);
           window.setTimeout(() => {
             this.renderer.emitCelebrationBurst();
-          }, 550);
+          }, 520);
           window.setTimeout(() => {
             curtain.remove();
-          }, 700);
+          }, 760);
         },
       },
-      [createSvgIcon(ICONS.sparkle, 17), 'Buketi Aç'],
+      [createLiquidOrb(ICONS.sparkle, 15), 'Buketi Aç'],
     );
 
     const curtain = el('div', { className: 'seal-curtain' }, [
       el('div', { className: 'envelope-card glass-panel' }, [
         el('div', { className: 'ribbon-hairline' }),
         sealBadge,
-        el('h1', { className: 'envelope-title', text: envelopeTitle }),
+        envelopeTitleEl,
         el('p', { className: 'envelope-sub', text: envelopeSub }),
         openBtn,
         el('span', {

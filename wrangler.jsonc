@@ -7,7 +7,7 @@
     {
       "binding": "DB",
       "database_name": "buki-db",
-      "database_id": "7ab2f03a-c436-4ad8-bffe-af7a44764374",
+      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
       "migrations_dir": "migrations"
     }
   ]

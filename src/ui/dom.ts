@@ -54,7 +54,13 @@ export function el<K extends keyof HTMLElementTagNameMap>(
     }
     if (attrs.onClick) {
       const handler = attrs.onClick;
-      node.addEventListener('click', (ev) => handler(ev as MouseEvent));
+      node.addEventListener('click', (ev) => {
+        // Subtle tactile micro-haptic on supported mobile devices
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          navigator.vibrate(6);
+        }
+        handler(ev as MouseEvent);
+      });
     }
     if (attrs.onInput) {
       const handler = attrs.onInput;
@@ -70,6 +76,64 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+/**
+ * Renders relaxed multicolor joyful typography (word-by-word or letter-by-letter)
+ * safely using textContent spans styled with CSS theme-aware color tokens.
+ */
+export function buildColorfulText(text: string, mode: 'words' | 'letters' = 'words'): DocumentFragment {
+  const frag = document.createDocumentFragment();
+  const units = mode === 'letters' ? Array.from(text) : text.split(/(\s+)/);
+  let colorIdx = 0;
+
+  for (const unit of units) {
+    if (!unit) continue;
+    if (/^\s+$/.test(unit)) {
+      frag.append(document.createTextNode(unit));
+      continue;
+    }
+    const span = document.createElement('span');
+    span.className = `playful-c${colorIdx % 6}`;
+    span.textContent = unit;
+    frag.append(span);
+    colorIdx += 1;
+  }
+  return frag;
+}
+
+/**
+ * Creates a glossy Liquid Glass circular icon medallion matching the reference pill button.
+ */
+export function createLiquidOrb(iconPaths: readonly string[], size = 15): HTMLSpanElement {
+  return el('span', { className: 'liquid-orb' }, [createSvgIcon(iconPaths, size)]);
+}
+
+/**
+ * Attaches global lightweight pointer specular tracking for Liquid Glass buttons
+ * (zero per-button listener overhead via event delegation).
+ */
+let specularBound = false;
+export function initLiquidSpecularTracking(): void {
+  if (specularBound || typeof document === 'undefined') return;
+  specularBound = true;
+
+  document.addEventListener(
+    'pointermove',
+    (ev) => {
+      const target = (ev.target as HTMLElement | null)?.closest<HTMLElement>(
+        '.btn, .option-pill, .species-card, .recipe-card',
+      );
+      if (!target) return;
+      const rect = target.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const xPct = Math.round(((ev.clientX - rect.left) / rect.width) * 100);
+      const yPct = Math.round(((ev.clientY - rect.top) / rect.height) * 100);
+      target.style.setProperty('--gx', `${xPct}%`);
+      target.style.setProperty('--gy', `${yPct}%`);
+    },
+    { passive: true },
+  );
+}
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 export function createSvgIcon(paths: readonly string[], size = 18): SVGSVGElement {
@@ -79,7 +143,7 @@ export function createSvgIcon(paths: readonly string[], size = 18): SVGSVGElemen
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('fill', 'none');
   svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '1.8');
+  svg.setAttribute('stroke-width', '1.9');
   svg.setAttribute('stroke-linecap', 'round');
   svg.setAttribute('stroke-linejoin', 'round');
   svg.setAttribute('aria-hidden', 'true');
@@ -101,18 +165,34 @@ export const ICONS = {
   heart: [
     'M12 21s-7-4.4-9.2-8.4C1.2 9.4 2.8 5.5 6.5 5.2c2-.2 3.8 1 5.5 2.8 1.7-1.8 3.5-3 5.5-2.8 3.7.3 5.3 4.2 3.7 7.4C19 16.6 12 21 12 21Z',
   ],
-  star: ['M12 3l2.6 5.9L21 10l-4.7 4.2 1.3 6.3L12 17.3 6.4 20.5l1.3-6.3L3 10l6.4-1.1L12 3Z'],
+  star: [
+    'M12 3l2.6 5.9L21 10l-4.7 4.2 1.3 6.3L12 17.3 6.4 20.5l1.3-6.3L3 10l6.4-1.1L12 3Z',
+  ],
   moon: ['M20 14.5A8.5 8.5 0 1 1 9.5 4a6.8 6.8 0 0 0 10.5 10.5Z'],
-  sparkle: ['M12 2v5M12 17v5M2 12h5M17 12h5M5.6 5.6l3.2 3.2M15.2 15.2l3.2 3.2M18.4 5.6l-3.2 3.2M8.8 15.2l-3.2 3.2'],
-  music: ['M9 18V5l12-2v13', 'M6 18a3 3 0 1 0 6 0 3 3 0 1 0-6 0Z', 'M18 16a3 3 0 1 0 6 0 3 3 0 1 0-6 0Z'],
+  sparkle: [
+    'M12 2c.4 5.2 4.8 9.6 10 10-5.2.4-9.6 4.8-10 10-.4-5.2-4.8-9.6-10-10 5.2-.4 9.6-4.8 10-10Z',
+  ],
+  music: [
+    'M9 18V5l12-2v13',
+    'M6 18a3 3 0 1 0 6 0 3 3 0 1 0-6 0Z',
+    'M18 16a3 3 0 1 0 6 0 3 3 0 1 0-6 0Z',
+  ],
   mute: ['M11 5L6 9H2v6h4l5 4V5Z', 'M22 9l-6 6', 'M16 9l6 6'],
-  volume: ['M11 5L6 9H2v6h4l5 4V5Z', 'M15.5 8.5a5 5 0 0 1 0 7', 'M19 5a9.5 9.5 0 0 1 0 14'],
+  volume: [
+    'M11 5L6 9H2v6h4l5 4V5Z',
+    'M15.5 8.5a5 5 0 0 1 0 7',
+    'M19 5a9.5 9.5 0 0 1 0 14',
+  ],
   share: ['M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7', 'M16 6l-4-4-4 4', 'M12 2v13'],
   download: ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'M7 10l5 5 5-5', 'M12 15V3'],
   refresh: ['M3 12a9 9 0 1 0 3-6.7L3 8', 'M3 3v5h5'],
   pen: ['M12 20h9', 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5Z'],
   copy: ['M9 9h11v11H9z', 'M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1'],
-  eye: ['M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z', 'M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6Z'],
+  eye: [
+    'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z',
+    'M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6Z',
+  ],
+  shield: ['M12 2l7 4v6c0 5-3.4 9.2-7 10-3.6-.8-7-5-7-10V6l7-4Z'],
 } as const;
 
 let toastTimer: number | null = null;

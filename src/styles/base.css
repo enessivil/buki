@@ -16,10 +16,13 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 #app {
   width: 100%;
+  height: 100vh;
   height: 100dvh;
   position: relative;
   overflow: hidden;
@@ -38,18 +41,41 @@ button {
   border: none;
   background: none;
   padding: 0;
-  transition: transform 0.15s ease, background-color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
-}
-
-button:active:not(:disabled) {
-  transform: scale(0.97);
+  -webkit-tap-highlight-color: transparent;
 }
 
 button:focus-visible,
+a:focus-visible,
 input:focus-visible,
 textarea:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* Multicolor Relaxed Imperfect Sans Typography */
+.playful-heading {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.015em;
+}
+
+.playful-c0 {
+  color: var(--playful-0);
+}
+.playful-c1 {
+  color: var(--playful-1);
+}
+.playful-c2 {
+  color: var(--playful-2);
+}
+.playful-c3 {
+  color: var(--playful-3);
+}
+.playful-c4 {
+  color: var(--playful-4);
+}
+.playful-c5 {
+  color: var(--playful-5);
 }
 
 .stage-canvas {
@@ -60,69 +86,167 @@ textarea:focus-visible {
   display: block;
   touch-action: none;
   user-select: none;
+  -webkit-user-select: none;
 }
 
+/* Liquid Glass Specular Pill Buttons (matching uploaded glass pill reference) */
 .btn {
+  position: relative;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 10px 16px;
+  padding: 9px 16px;
   border-radius: var(--radius-pill);
-  font-size: 13px;
+  font-family: var(--font-display);
+  font-size: 14px;
   font-weight: 600;
-  border: 1px solid var(--border-subtle);
-  background: var(--surface-chip);
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  border: 1px solid var(--border-strong);
+  background: var(--glass-btn-bg);
   color: var(--text-primary);
+  box-shadow: var(--glass-btn-shadow);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
   white-space: nowrap;
+  transition:
+    transform 0.26s var(--ease-spring),
+    background 0.24s var(--ease-cinematic),
+    box-shadow 0.26s var(--ease-cinematic),
+    border-color 0.24s ease;
+}
+
+.btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    circle 90px at var(--gx, 32%) var(--gy, 18%),
+    var(--glass-specular),
+    transparent 70%
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.26s ease;
 }
 
 .btn:hover:not(:disabled) {
-  background: var(--surface-chip-hover);
-  border-color: var(--border-strong);
+  background: var(--glass-btn-bg-hover);
+  box-shadow: var(--glass-btn-shadow-hover);
+  transform: translateY(-1.5px) scale(1.015);
+}
+
+.btn:hover:not(:disabled)::before {
+  opacity: 1;
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.965);
 }
 
 .btn-primary {
-  background: var(--accent);
+  background: var(--glass-btn-primary-bg);
   color: var(--accent-text);
-  border-color: transparent;
-  box-shadow: 0 8px 24px var(--accent-soft);
+  border-color: rgba(255, 255, 255, 0.42);
+  padding-left: 8px;
 }
 
-.btn-primary:hover:not(:disabled) {
-  filter: brightness(1.06);
-  background: var(--accent);
+[data-theme='paper'] .btn-primary {
+  border-color: rgba(184, 59, 101, 0.34);
 }
 
 .btn-sm {
-  padding: 7px 12px;
-  font-size: 12px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  gap: 6px;
+}
+
+.btn-sm.btn-primary {
+  padding-left: 6px;
 }
 
 .btn:disabled {
-  opacity: 0.45;
+  opacity: 0.42;
   cursor: not-allowed;
+  transform: none;
+}
+
+/* Glossy 3D Specular Glass Orb Medallion (left icon badge inside Liquid Glass pills) */
+.liquid-orb {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  color: #ffffff;
+  background: radial-gradient(
+    circle at 32% 28%,
+    rgba(255, 255, 255, 0.55) 0%,
+    rgba(30, 34, 48, 0.88) 46%,
+    rgba(12, 14, 22, 0.96) 100%
+  );
+  box-shadow:
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.85),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.6),
+    0 2px 8px rgba(0, 0, 0, 0.35),
+    0 0 0 1px rgba(255, 255, 255, 0.42);
+}
+
+.liquid-orb::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 140deg,
+    rgba(255, 138, 128, 0.42),
+    rgba(255, 222, 122, 0.36),
+    rgba(118, 212, 255, 0.42),
+    rgba(181, 140, 255, 0.38),
+    rgba(255, 138, 128, 0.42)
+  );
+  opacity: 0.52;
+  filter: blur(2.5px);
+  pointer-events: none;
+}
+
+.liquid-orb svg {
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(0 0 4px rgba(255, 240, 210, 0.85));
+}
+
+.btn-sm .liquid-orb {
+  width: 22px;
+  height: 22px;
 }
 
 .glass-panel {
   background: var(--surface-glass);
-  backdrop-filter: blur(20px) saturate(140%);
-  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
   border: 1px solid var(--border-subtle);
-  box-shadow: var(--shadow-float);
+  box-shadow: var(--shadow-float), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 .pill-badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
+  gap: 7px;
+  padding: 7px 13px;
   border-radius: var(--radius-pill);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   background: var(--surface-glass);
   border: 1px solid var(--border-subtle);
-  backdrop-filter: blur(14px);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   color: var(--text-secondary);
 }
 
@@ -137,49 +261,80 @@ textarea:focus-visible {
 
 .toast {
   position: fixed;
-  top: 20px;
+  top: max(18px, env(safe-area-inset-top));
   left: 50%;
-  transform: translateX(-50%) translateY(-16px);
-  z-index: 90;
+  transform: translateX(-50%) translateY(-18px) scale(0.96);
+  z-index: 95;
   padding: 10px 18px;
   border-radius: var(--radius-pill);
-  font-size: 13px;
+  font-family: var(--font-display);
+  font-size: 14px;
   font-weight: 600;
   background: var(--surface-elevated);
   border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow-float);
+  box-shadow: var(--shadow-float), inset 0 1px 1px rgba(255, 255, 255, 0.35);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.25s ease, transform 0.25s ease;
+  transition: opacity 0.28s var(--ease-cinematic), transform 0.32s var(--ease-spring);
 }
 
 .toast.is-visible {
   opacity: 1;
-  transform: translateX(-50%) translateY(0);
+  transform: translateX(-50%) translateY(0) scale(1);
 }
 
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 70;
+  z-index: 75;
   background: rgba(3, 5, 10, 0.72);
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 16px;
-  animation: fadeIn 0.22s ease;
+  animation: fadeIn 0.24s var(--ease-cinematic);
 }
 
 .modal-card {
-  width: min(460px, 100%);
-  max-height: 90dvh;
+  width: min(500px, 100%);
+  max-height: 88vh;
+  max-height: 88dvh;
   overflow-y: auto;
   border-radius: var(--radius-lg);
   padding: 24px;
   background: var(--surface-elevated);
   border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow-float);
+  box-shadow: var(--shadow-float), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  animation: cinematicPop 0.36s var(--ease-spring);
+}
+
+.legal-section {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-chip);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.legal-section h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.legal-section p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-secondary);
 }
 
 @keyframes fadeIn {
@@ -188,6 +343,28 @@ textarea:focus-visible {
   }
   to {
     opacity: 1;
+  }
+}
+
+@keyframes cinematicFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes cinematicPop {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 

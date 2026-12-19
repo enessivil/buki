@@ -6,7 +6,7 @@ import './styles/surprise.css';
 import type { BouquetPayload } from './shared/types';
 import { fetchBouquetById, sendBouquetLove } from './storage/apiClient';
 import { decodeBouquetPayload } from './storage/urlCodec';
-import { createSvgIcon, el, ICONS } from './ui/dom';
+import { createSvgIcon, el, ICONS, initLiquidSpecularTracking } from './ui/dom';
 import { parseCurrentRoute } from './ui/router';
 import { SurpriseView } from './ui/surpriseView';
 import { WorkshopView } from './ui/workshopView';
@@ -135,6 +135,7 @@ async function resolveAndMount(): Promise<void> {
   });
 }
 
+initLiquidSpecularTracking();
 window.addEventListener('popstate', () => void resolveAndMount());
 window.addEventListener('hashchange', () => void resolveAndMount());
 

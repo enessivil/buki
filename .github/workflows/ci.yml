@@ -6,6 +6,13 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     name: Typecheck, Lint, Test & Build
@@ -32,5 +39,7 @@ jobs:
       - name: Unit Tests
         run: npm test
 
-      - name: Production Build
-        run: npm run build
+      - name: Production Build (Root + Subpath)
+        run: |
+          npm run build
+          VITE_BASE_PATH=/buki/ VITE_STATIC_ONLY=true npm run build
