@@ -135,11 +135,11 @@ export function createCamera(): Camera3D {
     pitch: -0.1,
     targetYaw: 0.14,
     targetPitch: -0.1,
-    zoom: 1,
-    targetZoom: 1,
-    distance: 4.35,
+    zoom: 0.94,
+    targetZoom: 0.94,
+    distance: 4.65,
     fov: 1.05,
-    centerY: 0.04,
+    centerY: -0.1,
   };
 }
 
@@ -179,9 +179,11 @@ export function projectVec3(
   const focal = minDim * cam.fov;
   const invZ = focal / camZ;
 
+  const verticalAnchor = height > width ? 0.29 : 0.36;
+
   return {
     sx: width * 0.5 + rx * invZ,
-    sy: height * 0.53 - ry * invZ,
+    sy: height * verticalAnchor - ry * invZ,
     scale: invZ / (minDim * 0.27),
     depth: camZ,
     visible: true,

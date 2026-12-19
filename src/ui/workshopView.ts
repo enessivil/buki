@@ -69,7 +69,7 @@ export class WorkshopView {
   private labelFont: LabelFont = 'handwriting';
   private interactionMode: InteractionMode = 'orbit';
   private brushSize = 1.15;
-  private drawerCollapsed = false;
+  private dockCollapsed = false;
   private audioPreviewPlaying = false;
   private idleTimer: number | null = null;
   private lastAddedSpecies?: FlowerSpecies;
@@ -78,11 +78,12 @@ export class WorkshopView {
   private lastExportAt = 0;
 
   private readonly shell: HTMLElement;
-  private readonly tabBody: HTMLElement;
+  private readonly trayEl: HTMLElement;
   private readonly tabButtons = new Map<StudioTab, HTMLButtonElement>();
   private readonly drawBarHolder: HTMLElement;
-  private readonly statsText: HTMLElement;
-  private readonly panel: HTMLElement;
+  private readonly ecoText: HTMLElement;
+  private readonly dockEl: HTMLElement;
+  private readonly toggleDockBtn: HTMLButtonElement;
 
   constructor(options: WorkshopViewOptions) {
     this.options = options;
@@ -139,7 +140,7 @@ export class WorkshopView {
       ruleId: 'init',
       text: 'Hoş geldin! Koparmadan, sıfır atıkla harika bir buket hazırlayalım.',
       personaName: 'Usta Çiçekçi',
-      personaBadge: 'Samimi Tezgâh',
+      personaBadge: 'Samimi tezgâh',
     };
     this.bubble = new DialogueBubble(initLine, 'sokak', () => {
       this.renderer.emitCelebrationBurst();
@@ -150,51 +151,39 @@ export class WorkshopView {
       );
     });
 
-    // Top bar: multicolor playful brand + live eco stats + florist tone switcher
-    this.statsText = el('span', { text: '0 çiçek koparıldı · 0 gr ambalaj' });
-    const statsPill = el('div', { className: 'pill-badge' }, [
-      el('span', { className: 'eco-dot' }),
-      this.statsText,
-    ]);
-
-    const brandTitle = el('div', { className: 'brand-title' });
+    // Quiet floating top bar (unboxed multicolor Buki wordmark + quiet controls)
+    const brandTitle = el('span', { className: 'brand-title' });
     brandTitle.appendChild(buildColorfulText('Buki', 'letters'));
+
+    this.ecoText = el('span', {
+      className: 'eco-whisper',
+      text: 'Hiç çiçek koparılmadı',
+    });
 
     const toneSwitch = this.buildToneSwitch();
     const topbar = el('header', { className: 'workshop-topbar' }, [
-      el('div', { className: 'brand-mark glass-panel' }, [
-        createSvgIcon(ICONS.flower, 20),
-        el('div', {}, [brandTitle, el('div', { className: 'brand-sub', text: '3B Dijital Çiçekçi' })]),
-      ]),
+      el('div', { className: 'brand-lockup' }, [brandTitle, this.ecoText]),
       el('div', { className: 'topbar-right' }, [
-        statsPill,
         toneSwitch,
         el(
           'button',
           {
-            className: 'btn btn-sm',
+            className: 'btn btn-ghost btn-sm',
             type: 'button',
             ariaLabel: 'Yasal bilgiler ve gizlilik',
             onClick: () => openLegalModal(),
           },
-          [createSvgIcon(ICONS.shield, 13), 'Yasal'],
+          [createSvgIcon(ICONS.shield, 14), 'Yasal'],
         ),
       ]),
     ]);
 
     this.drawBarHolder = el('div');
-    const stageHud = el('div', { className: 'stage-hud' }, [
-      this.drawBarHolder,
-      this.bubble.element,
-      el('div', { className: 'stage-footer-row' }, [
-        el('div', {
-          className: 'stage-hint',
-          text: 'Buketi 3B döndürmek için sürükle · Yakınlaştırmak için kaydır · Piksel çiçekçiye tıkla',
-        }),
-      ]),
-    ]);
+    const stageMiddle = el('div', { className: 'stage-middle' }, [this.drawBarHolder]);
 
-    // Right / bottom studio panel
+    // Floating Atelier Dock (collapsible tray + single command rail)
+    this.trayEl = el('div', { className: 'dock-tray' });
+
     const tabsSpec: Array<{ id: StudioTab; label: string }> = [
       { id: 'flowers', label: 'Çiçekler' },
       { id: 'recipes', label: 'Tarifler' },
@@ -203,40 +192,41 @@ export class WorkshopView {
       { id: 'note', label: 'Not & Sar' },
     ];
 
-    const tabsRow = el('nav', { className: 'studio-tabs', ariaLabel: 'Buket araçları' });
+    const tabsRow = el('nav', { className: 'dock-tabs', ariaLabel: 'Buket araçları' });
     for (const tab of tabsSpec) {
       const btn = el('button', {
-        className: `studio-tab ${tab.id === this.activeTab ? 'is-active' : ''}`,
+        className: `dock-tab ${tab.id === this.activeTab ? 'is-active' : ''}`,
         type: 'button',
         text: tab.label,
-        onClick: () => this.switchTab(tab.id),
+        onClick: () => {
+          if (this.dockCollapsed) {
+            this.setDockCollapsed(false);
+          }
+          this.switchTab(tab.id);
+        },
       });
       this.tabButtons.set(tab.id, btn);
       tabsRow.appendChild(btn);
     }
 
-    this.tabBody = el('div', { className: 'studio-body' });
-
-    const collapseBtn = el('button', {
-      className: 'btn btn-sm',
-      type: 'button',
-      text: 'Küçült',
-      onClick: () => {
-        this.drawerCollapsed = !this.drawerCollapsed;
-        this.panel.classList.toggle('is-collapsed', this.drawerCollapsed);
-        collapseBtn.textContent = this.drawerCollapsed ? 'Tezgâhı Aç' : 'Küçült';
+    this.toggleDockBtn = el(
+      'button',
+      {
+        className: 'btn btn-ghost btn-sm',
+        type: 'button',
+        title: 'Tezgâh rafını gizle veya aç',
+        ariaLabel: 'Tezgâh rafını gizle veya aç',
+        onClick: () => this.setDockCollapsed(!this.dockCollapsed),
       },
-    });
-    const drawerHandle = el('div', { className: 'studio-drawer-handle' }, [
-      el('span', { text: 'Çiçekçi Tezgâhı' }),
-      collapseBtn,
-    ]);
+      [createSvgIcon(ICONS.chevronDown, 15)],
+    );
 
-    const footer = el('footer', { className: 'studio-footer' }, [
+    const actionsRow = el('div', { className: 'dock-actions' }, [
+      this.toggleDockBtn,
       el(
         'button',
         {
-          className: 'btn',
+          className: 'btn btn-ghost btn-sm',
           type: 'button',
           onClick: () => {
             this.emitDialogue('PREVIEW_OPENED', 'happy');
@@ -244,7 +234,7 @@ export class WorkshopView {
             this.options.onPreview(this.getPayload());
           },
         },
-        [createSvgIcon(ICONS.eye, 15), 'Önizle'],
+        [createSvgIcon(ICONS.eye, 14), 'Önizle'],
       ),
       el(
         'button',
@@ -253,18 +243,23 @@ export class WorkshopView {
           type: 'button',
           onClick: () => void this.handleShare(),
         },
-        [createLiquidOrb(ICONS.sparkle, 14), 'Buketi Sar & Paylaş'],
+        [createLiquidOrb(undefined, 17), 'Buketi sar'],
       ),
     ]);
 
-    this.panel = el('section', { className: 'studio-panel glass-panel' }, [
-      drawerHandle,
-      tabsRow,
-      this.tabBody,
-      footer,
+    const dockRail = el('div', { className: 'dock-rail' }, [tabsRow, actionsRow]);
+    this.dockEl = el('section', { className: 'atelier-dock glass-panel' }, [this.trayEl, dockRail]);
+
+    const bottomConstellation = el('div', { className: 'atelier-bottom' }, [
+      this.bubble.element,
+      this.dockEl,
     ]);
 
-    this.shell = el('div', { className: 'workshop-shell' }, [topbar, stageHud, this.panel]);
+    this.shell = el('div', { className: 'workshop-shell' }, [
+      topbar,
+      stageMiddle,
+      bottomConstellation,
+    ]);
     options.container.appendChild(this.shell);
 
     this.renderActiveTab();
@@ -279,6 +274,14 @@ export class WorkshopView {
     this.bubble.destroy();
     this.renderer.destroy();
     this.shell.remove();
+  }
+
+  private setDockCollapsed(collapsed: boolean): void {
+    this.dockCollapsed = collapsed;
+    this.dockEl.classList.toggle('is-collapsed', collapsed);
+    this.toggleDockBtn.replaceChildren(
+      createSvgIcon(collapsed ? ICONS.chevronUp : ICONS.chevronDown, 15),
+    );
   }
 
   private getPayload(): BouquetPayload {
@@ -336,14 +339,14 @@ export class WorkshopView {
   private async loadStats(): Promise<void> {
     const stats = await fetchGlobalStats();
     if (stats.totalFlowersSaved > 0) {
-      this.statsText.textContent = `${stats.totalFlowersSaved.toLocaleString('tr-TR')} gerçek çiçek kurtuldu · 0 atık`;
+      this.ecoText.textContent = `${stats.totalFlowersSaved.toLocaleString('tr-TR')} gerçek çiçek kurtuldu`;
     }
   }
 
   private buildToneSwitch(): HTMLElement {
     const tones: Array<{ id: FloristTone; label: string }> = [
-      { id: 'sokak', label: 'Samimi Tezgâh' },
-      { id: 'butik', label: 'Kibar Butik' },
+      { id: 'sokak', label: 'Samimi' },
+      { id: 'butik', label: 'Butik' },
     ];
     const btns: HTMLButtonElement[] = [];
     const wrap = el('div', { className: 'tone-switch glass-panel' });
@@ -394,7 +397,7 @@ export class WorkshopView {
     if (this.interactionMode !== 'draw') return;
 
     const bar = el('div', { className: 'draw-floating-bar glass-panel' }, [
-      el('span', { className: 'dialogue-tag', text: 'Işıklı Kalem Açık' }),
+      el('span', { className: 'tray-label', text: 'Işıklı kalem' }),
       ...COLOR_CATALOG.slice(0, 6).map((c) => {
         const sw = el('button', {
           className: `swatch-btn ${this.selectedColor === c.id ? 'is-active' : ''}`,
@@ -410,9 +413,9 @@ export class WorkshopView {
         return sw;
       }),
       el('button', {
-        className: 'btn btn-sm',
+        className: 'btn btn-ghost btn-sm',
         type: 'button',
-        text: 'Geri Al',
+        text: 'Geri al',
         onClick: () => {
           if (this.config.drawings.length === 0) return;
           this.config = { ...this.config, drawings: this.config.drawings.slice(0, -1) };
@@ -423,11 +426,11 @@ export class WorkshopView {
       el(
         'button',
         {
-          className: 'btn btn-sm btn-primary',
+          className: 'btn btn-primary btn-sm',
           type: 'button',
           onClick: () => this.setMode('orbit'),
         },
-        [createLiquidOrb(ICONS.pen, 11), 'Bitir'],
+        [createLiquidOrb(undefined, 13), 'Bitir'],
       ),
     ]);
 
@@ -468,27 +471,22 @@ export class WorkshopView {
       swatchRow.appendChild(btn);
     }
 
-    const heroGrid = el('div', { className: 'species-grid' });
-    const fillerGrid = el('div', { className: 'species-grid' });
-
+    const flowerStrip = el('div', { className: 'flower-strip' });
     for (const sp of SPECIES_CATALOG) {
-      const card = el(
-        'button',
-        {
-          className: 'species-card',
-          type: 'button',
-          onClick: () => this.addFlower(sp.id),
-        },
-        [
-          el('div', { className: 'species-card-top' }, [
-            el('span', { text: sp.name }),
-            el('span', { className: 'species-plus', text: '+1' }),
-          ]),
-          el('span', { className: 'species-meaning', text: sp.shortTag }),
-        ],
+      const dot = el('span', { className: 'flower-pill-dot' });
+      dot.style.background = COLOR_MAP[sp.defaultColor].swatch;
+      flowerStrip.appendChild(
+        el(
+          'button',
+          {
+            className: 'flower-pill',
+            type: 'button',
+            title: sp.meaning,
+            onClick: () => this.addFlower(sp.id),
+          },
+          [dot, el('span', { text: sp.name })],
+        ),
       );
-      if (sp.role === 'filler') fillerGrid.appendChild(card);
-      else heroGrid.appendChild(card);
     }
 
     const stemList = el('div', { className: 'stem-list' });
@@ -496,39 +494,40 @@ export class WorkshopView {
       const dot = el('span', { className: 'stem-dot' });
       dot.style.background = COLOR_MAP[stem.color].swatch;
 
-      const chip = el('div', { className: 'stem-chip' }, [
-        el(
-          'button',
-          {
-            type: 'button',
-            title: 'Seçili renge boyamak için tıkla',
-            onClick: () => {
-              const next = this.config.flowers.map((f, i) =>
-                i === idx ? { ...f, color: this.selectedColor } : f,
-              );
-              this.config = { ...this.config, flowers: next };
-              this.syncEngine();
-              this.renderFlowersTab();
+      stemList.appendChild(
+        el('div', { className: 'stem-chip' }, [
+          el(
+            'button',
+            {
+              type: 'button',
+              title: 'Seçili renge boyamak için tıkla',
+              onClick: () => {
+                const next = this.config.flowers.map((f, i) =>
+                  i === idx ? { ...f, color: this.selectedColor } : f,
+                );
+                this.config = { ...this.config, flowers: next };
+                this.syncEngine();
+                this.renderFlowersTab();
+              },
             },
-          },
-          [dot],
-        ),
-        el('span', { text: SPECIES_MAP[stem.species].name }),
-        el('button', {
-          className: 'stem-remove',
-          type: 'button',
-          text: '×',
-          ariaLabel: `${SPECIES_MAP[stem.species].name} çıkar`,
-          onClick: () => this.removeFlower(idx),
-        }),
-      ]);
-      stemList.appendChild(chip);
+            [dot],
+          ),
+          el('span', { text: SPECIES_MAP[stem.species].name }),
+          el('button', {
+            className: 'stem-remove',
+            type: 'button',
+            text: '×',
+            ariaLabel: `${SPECIES_MAP[stem.species].name} çıkar`,
+            onClick: () => this.removeFlower(idx),
+          }),
+        ]),
+      );
     });
 
     const shuffleBtn = el(
       'button',
       {
-        className: 'btn btn-sm',
+        className: 'btn btn-ghost btn-sm',
         type: 'button',
         onClick: () => {
           this.config = {
@@ -540,117 +539,107 @@ export class WorkshopView {
           this.emitDialogue('SHUFFLE_SEED', 'happy');
         },
       },
-      [createSvgIcon(ICONS.refresh, 13), 'Dizilimi Yenile'],
+      [createSvgIcon(ICONS.refresh, 13), 'Dizilimi yenile'],
     );
 
-    const florTitle = el('div', { className: 'floriography-title' });
-    florTitle.appendChild(buildColorfulText(floriography.headline, 'words'));
+    const florEl = el('div', { className: 'floriography-inline' });
+    florEl.appendChild(buildColorfulText(floriography.headline, 'words'));
 
-    this.tabBody.replaceChildren(
-      el('div', {}, [
-        el('div', { className: 'section-heading' }, [
-          el('span', { text: `Dal Rengi (${COLOR_MAP[this.selectedColor].name})` }),
-          el('span', { text: 'Yeni veya mevcut dala uygula' }),
+    this.trayEl.replaceChildren(
+      el('div', { className: 'tray-row' }, [
+        el('div', { className: 'inline-row' }, [
+          el('span', { className: 'tray-label', text: 'Renk seç' }),
+          swatchRow,
         ]),
-        swatchRow,
+        florEl,
       ]),
-      el('div', {}, [
-        el('div', { className: 'section-heading' }, [
-          el('span', { text: 'Ana Çiçekler (8 Tür)' }),
-          el('span', { text: `${this.config.flowers.length}/${LIMITS.MAX_FLOWERS} dal` }),
-        ]),
-        heroGrid,
-      ]),
-      el('div', {}, [
-        el('div', { className: 'section-heading' }, [
-          el('span', { text: 'Dolgu & Yeşillik (2 Tür)' }),
-        ]),
-        fillerGrid,
-      ]),
-      el('div', {}, [
-        el('div', { className: 'section-heading' }, [
-          el('span', { text: 'Buketteki Dallar' }),
+      flowerStrip,
+      el('div', { className: 'tray-row' }, [
+        stemList,
+        el('div', { className: 'inline-row' }, [
+          el('span', {
+            className: 'tray-note',
+            text: `${this.config.flowers.length}/${LIMITS.MAX_FLOWERS} dal`,
+          }),
           shuffleBtn,
         ]),
-        stemList,
-      ]),
-      el('div', { className: 'floriography-box' }, [
-        el('div', { className: 'floriography-label', text: 'Çiçeklerin Dili' }),
-        florTitle,
       ]),
     );
   }
 
   private renderRecipesTab(): void {
-    const list = el('div', { className: 'recipe-list' });
+    const strip = el('div', { className: 'flower-strip' });
     for (const recipe of BOUQUET_RECIPES) {
-      const card = el(
-        'button',
-        {
-          className: 'recipe-card',
-          type: 'button',
-          onClick: () => {
-            this.config = {
-              ...this.config,
-              ...recipe.config,
-              flowers: recipe.config.flowers.map((f) => ({ ...f })),
-              seal: { ...recipe.config.seal },
-              seed: Math.floor(Math.random() * 9_000_000) + 1000,
-            };
-            if (!this.note.trim()) {
-              this.note = recipe.sampleNote;
-            }
-            this.syncEngine();
-            this.renderer.replayGrowth(0.45);
-            this.emitDialogue('RECIPE_APPLIED', 'happy');
-            showToast(`"${recipe.name}" tarifi tezgâha alındı!`);
+      strip.appendChild(
+        el(
+          'button',
+          {
+            className: 'flower-pill',
+            type: 'button',
+            onClick: () => {
+              this.config = {
+                ...this.config,
+                ...recipe.config,
+                flowers: recipe.config.flowers.map((f) => ({ ...f })),
+                seal: { ...recipe.config.seal },
+                seed: Math.floor(Math.random() * 9_000_000) + 1000,
+              };
+              if (!this.note.trim()) {
+                this.note = recipe.sampleNote;
+              }
+              this.syncEngine();
+              this.renderer.replayGrowth(0.45);
+              this.emitDialogue('RECIPE_APPLIED', 'happy');
+              showToast(`"${recipe.name}" buketi hazırlandı.`);
+            },
           },
-        },
-        [
-          el('div', {}, [
-            el('div', { className: 'recipe-name', text: recipe.name }),
-            el('div', { className: 'recipe-sub', text: recipe.subtitle }),
-          ]),
-          el('span', { className: 'species-plus', text: 'Uygula →' }),
-        ],
+          [
+            el('span', { text: recipe.name }),
+            el('span', { className: 'flower-pill-sub', text: recipe.subtitle }),
+          ],
+        ),
       );
-      list.appendChild(card);
     }
 
-    this.tabBody.replaceChildren(
-      el('div', {}, [
-        el('div', { className: 'section-heading' }, [
-          el('span', { text: 'Hazır Çiçekçi Tarifleri' }),
-          el('span', { text: 'Tek tıkla başla' }),
-        ]),
-        list,
+    this.trayEl.replaceChildren(
+      el('div', { className: 'tray-row' }, [
+        el('span', { className: 'tray-label', text: 'Hazır çiçekçi tarifleri' }),
+        el('span', { className: 'tray-note', text: 'Tek dokunuşla kurulum, sonra istediğin gibi değiştir' }),
       ]),
-      el('p', {
-        className: 'input-hint',
-        text: 'Bir tarif seçtikten sonra çiçek ekleyip çıkarabilir, renkleri ve notu dilediğin gibi değiştirebilirsin.',
-      }),
+      strip,
     );
   }
 
   private renderDecorateTab(): void {
-    const modeRow = el('div', { className: 'option-grid-3' }, [
+    const modeRow = el('div', { className: 'option-strip' }, [
       el('button', {
         className: `option-pill ${this.interactionMode === 'orbit' ? 'is-active' : ''}`,
         type: 'button',
-        text: '3B Döndür',
+        text: '3B döndür',
         onClick: () => this.setMode('orbit'),
       }),
       el('button', {
         className: `option-pill ${this.interactionMode === 'draw' ? 'is-active' : ''}`,
         type: 'button',
-        text: 'Işıklı Çizim',
+        text: 'Işıklı çizim',
         onClick: () => this.setMode('draw'),
       }),
       el('button', {
         className: `option-pill ${this.interactionMode === 'arrange' ? 'is-active' : ''}`,
         type: 'button',
-        text: 'Süs Taşı',
+        text: 'Süs taşı',
         onClick: () => this.setMode('arrange'),
+      }),
+      el('button', {
+        className: 'btn btn-ghost btn-sm',
+        type: 'button',
+        text: `Çizimi temizle (${this.config.drawings.length})`,
+        disabled: this.config.drawings.length === 0,
+        onClick: () => {
+          this.config = { ...this.config, drawings: [] };
+          this.syncEngine();
+          this.renderDecorateTab();
+        },
       }),
     ]);
 
@@ -671,53 +660,9 @@ export class WorkshopView {
       swatchRow.appendChild(btn);
     }
 
-    const drawingControls = el('div', { className: 'inline-row' }, [
-      el('button', {
-        className: `btn btn-sm ${this.brushSize <= 0.95 ? 'btn-primary' : ''}`,
-        type: 'button',
-        text: 'İnce',
-        onClick: () => {
-          this.brushSize = 0.85;
-          this.renderer.setBrush(this.selectedColor, this.brushSize);
-          this.renderDecorateTab();
-        },
-      }),
-      el('button', {
-        className: `btn btn-sm ${this.brushSize > 0.95 && this.brushSize < 1.45 ? 'btn-primary' : ''}`,
-        type: 'button',
-        text: 'Orta',
-        onClick: () => {
-          this.brushSize = 1.2;
-          this.renderer.setBrush(this.selectedColor, this.brushSize);
-          this.renderDecorateTab();
-        },
-      }),
-      el('button', {
-        className: `btn btn-sm ${this.brushSize >= 1.45 ? 'btn-primary' : ''}`,
-        type: 'button',
-        text: 'Parlak',
-        onClick: () => {
-          this.brushSize = 1.65;
-          this.renderer.setBrush(this.selectedColor, this.brushSize);
-          this.renderDecorateTab();
-        },
-      }),
-      el('button', {
-        className: 'btn btn-sm',
-        type: 'button',
-        text: `Temizle (${this.config.drawings.length})`,
-        disabled: this.config.drawings.length === 0,
-        onClick: () => {
-          this.config = { ...this.config, drawings: [] };
-          this.syncEngine();
-          this.renderDecorateTab();
-        },
-      }),
-    ]);
-
-    const charmGrid = el('div', { className: 'option-grid-3' });
+    const charmStrip = el('div', { className: 'option-strip' });
     for (const ch of CHARM_CATALOG) {
-      charmGrid.appendChild(
+      charmStrip.appendChild(
         el('button', {
           className: 'option-pill',
           type: 'button',
@@ -729,7 +674,7 @@ export class WorkshopView {
             }
             const angle = this.config.charms.length * 1.9 + 0.4;
             const x = Math.round(Math.cos(angle) * 0.44 * 100) / 100;
-            const y = Math.round((-0.25 + Math.sin(angle) * 0.34) * 100) / 100;
+            const y = Math.round((-0.28 + Math.sin(angle) * 0.3) * 100) / 100;
             this.config = {
               ...this.config,
               charms: [
@@ -752,10 +697,60 @@ export class WorkshopView {
       );
     }
 
-    const activeCharmsRow = el('div', { className: 'stem-list' });
+    const labelInput = el('input', {
+      className: 'text-input',
+      type: 'text',
+      placeholder: 'Buket üstü kısa yazı (örn: Senin için)',
+      maxLength: LIMITS.MAX_LABEL_LENGTH,
+    });
+
+    const addLabel = (): void => {
+      const text = labelInput.value.trim().slice(0, LIMITS.MAX_LABEL_LENGTH);
+      if (!text) return;
+      if (this.config.labels.length >= LIMITS.MAX_LABELS) {
+        showToast(`En fazla ${LIMITS.MAX_LABELS} yazı etiketi ekleyebilirsin.`);
+        return;
+      }
+      const offsetY = -0.58 + this.config.labels.length * 0.16;
+      this.config = {
+        ...this.config,
+        labels: [
+          ...this.config.labels,
+          {
+            id: `lb_${Date.now().toString(36).slice(-4)}${this.config.labels.length}`,
+            text,
+            font: this.labelFont,
+            color: this.selectedColor,
+            x: 0,
+            y: Math.min(0.4, offsetY),
+          },
+        ],
+      };
+      labelInput.value = '';
+      this.syncEngine();
+      this.emitDialogue('LABEL_ADDED', 'happy');
+      this.renderDecorateTab();
+    };
+
+    const fontStrip = el('div', { className: 'option-strip' });
+    for (const f of LABEL_FONT_CATALOG) {
+      fontStrip.appendChild(
+        el('button', {
+          className: `option-pill ${this.labelFont === f.id ? 'is-active' : ''}`,
+          type: 'button',
+          text: f.name,
+          onClick: () => {
+            this.labelFont = f.id;
+            this.renderDecorateTab();
+          },
+        }),
+      );
+    }
+
+    const activeItems = el('div', { className: 'stem-list' });
     this.config.charms.forEach((charm) => {
       const label = CHARM_CATALOG.find((c) => c.id === charm.kind)?.name ?? charm.kind;
-      activeCharmsRow.appendChild(
+      activeItems.appendChild(
         el('div', { className: 'stem-chip' }, [
           el('span', { text: label }),
           el('button', {
@@ -774,60 +769,8 @@ export class WorkshopView {
         ]),
       );
     });
-
-    const labelInput = el('input', {
-      className: 'text-input',
-      type: 'text',
-      placeholder: 'Örn: Senin için, 19.12.2026...',
-      maxLength: LIMITS.MAX_LABEL_LENGTH,
-    });
-
-    const addLabel = (): void => {
-      const text = labelInput.value.trim().slice(0, LIMITS.MAX_LABEL_LENGTH);
-      if (!text) return;
-      if (this.config.labels.length >= LIMITS.MAX_LABELS) {
-        showToast(`En fazla ${LIMITS.MAX_LABELS} yazı etiketi ekleyebilirsin.`);
-        return;
-      }
-      const offsetY = -0.52 + this.config.labels.length * 0.18;
-      this.config = {
-        ...this.config,
-        labels: [
-          ...this.config.labels,
-          {
-            id: `lb_${Date.now().toString(36).slice(-4)}${this.config.labels.length}`,
-            text,
-            font: this.labelFont,
-            color: this.selectedColor,
-            x: 0,
-            y: Math.min(0.65, offsetY),
-          },
-        ],
-      };
-      labelInput.value = '';
-      this.syncEngine();
-      this.emitDialogue('LABEL_ADDED', 'happy');
-      this.renderDecorateTab();
-    };
-
-    const fontRow = el('div', { className: 'option-grid-3' });
-    for (const f of LABEL_FONT_CATALOG) {
-      fontRow.appendChild(
-        el('button', {
-          className: `option-pill ${this.labelFont === f.id ? 'is-active' : ''}`,
-          type: 'button',
-          text: f.name,
-          onClick: () => {
-            this.labelFont = f.id;
-            this.renderDecorateTab();
-          },
-        }),
-      );
-    }
-
-    const activeLabelsRow = el('div', { className: 'stem-list' });
     this.config.labels.forEach((lbl) => {
-      activeLabelsRow.appendChild(
+      activeItems.appendChild(
         el('div', { className: 'stem-chip' }, [
           el('span', { text: `"${lbl.text}"` }),
           el('button', {
@@ -847,59 +790,33 @@ export class WorkshopView {
       );
     });
 
-    this.tabBody.replaceChildren(
-      el('div', {}, [
-        el('div', { className: 'section-heading' }, [
-          el('span', { text: 'Tuval Modu' }),
-          el('span', { text: 'Çizim için "Işıklı Çizim" seç' }),
-        ]),
-        modeRow,
+    this.trayEl.replaceChildren(
+      el('div', { className: 'tray-row' }, [modeRow, swatchRow]),
+      el('div', { className: 'tray-row' }, [
+        el('span', { className: 'tray-label', text: 'Süsler' }),
+        charmStrip,
       ]),
-      el('div', {}, [
-        el('div', { className: 'section-heading' }, [el('span', { text: 'Çizim & Süs Rengi' })]),
-        swatchRow,
+      el('div', { className: 'inline-row' }, [
+        labelInput,
+        fontStrip,
+        el(
+          'button',
+          {
+            className: 'btn btn-primary btn-sm',
+            type: 'button',
+            onClick: addLabel,
+          },
+          [createLiquidOrb(undefined, 13), 'Ekle'],
+        ),
       ]),
-      el('div', {}, [
-        el('div', { className: 'section-heading' }, [
-          el('span', { text: 'Işıklı Fırça Kalınlığı' }),
-        ]),
-        drawingControls,
-      ]),
-      el('div', {}, [
-        el('div', { className: 'section-heading' }, [
-          el('span', { text: '3B Nokta-Çizgi Süsler (Sürüklenebilir)' }),
-          el('span', { text: `${this.config.charms.length}/${LIMITS.MAX_CHARMS}` }),
-        ]),
-        charmGrid,
-        activeCharmsRow.childElementCount > 0 ? activeCharmsRow : null,
-      ]),
-      el('div', { className: 'field-group' }, [
-        el('div', { className: 'section-heading' }, [
-          el('span', { text: 'Buket Üstü Yazı Etiketi' }),
-          el('span', { text: `${this.config.labels.length}/${LIMITS.MAX_LABELS}` }),
-        ]),
-        fontRow,
-        el('div', { className: 'inline-row' }, [
-          labelInput,
-          el(
-            'button',
-            {
-              className: 'btn btn-primary btn-sm',
-              type: 'button',
-              onClick: addLabel,
-            },
-            [createLiquidOrb(ICONS.sparkle, 11), 'Ekle'],
-          ),
-        ]),
-        activeLabelsRow.childElementCount > 0 ? activeLabelsRow : null,
-      ]),
+      ...(activeItems.childElementCount > 0 ? [activeItems] : []),
     );
   }
 
   private renderAtmosphereTab(): void {
-    const themeGrid = el('div', { className: 'option-grid' });
+    const themeStrip = el('div', { className: 'option-strip' });
     for (const th of THEME_CATALOG) {
-      themeGrid.appendChild(
+      themeStrip.appendChild(
         el('button', {
           className: `option-pill ${this.config.theme === th.id ? 'is-active' : ''}`,
           type: 'button',
@@ -914,9 +831,9 @@ export class WorkshopView {
       );
     }
 
-    const wrapGrid = el('div', { className: 'option-grid' });
+    const wrapStrip = el('div', { className: 'option-strip' });
     for (const wr of WRAP_CATALOG) {
-      wrapGrid.appendChild(
+      wrapStrip.appendChild(
         el('button', {
           className: `option-pill ${this.config.wrap === wr.id ? 'is-active' : ''}`,
           type: 'button',
@@ -925,6 +842,22 @@ export class WorkshopView {
             this.config = { ...this.config, wrap: wr.id };
             this.syncEngine();
             this.emitDialogue('WRAP_CHANGED', 'happy');
+            this.renderAtmosphereTab();
+          },
+        }),
+      );
+    }
+
+    const particleStrip = el('div', { className: 'option-strip' });
+    for (const pt of PARTICLE_CATALOG) {
+      particleStrip.appendChild(
+        el('button', {
+          className: `option-pill ${this.config.particles === pt.id ? 'is-active' : ''}`,
+          type: 'button',
+          text: pt.name,
+          onClick: () => {
+            this.config = { ...this.config, particles: pt.id };
+            this.syncEngine();
             this.renderAtmosphereTab();
           },
         }),
@@ -951,7 +884,7 @@ export class WorkshopView {
       className: 'text-input',
       type: 'text',
       value: this.config.ribbonText,
-      placeholder: 'Örn: Solmasın diye',
+      placeholder: 'Kurdele etiketi (örn: Solmasın diye)',
       maxLength: LIMITS.MAX_RIBBON_TEXT,
       onInput: (ev) => {
         this.config = {
@@ -962,25 +895,9 @@ export class WorkshopView {
       },
     });
 
-    const particleGrid = el('div', { className: 'option-grid-3' });
-    for (const pt of PARTICLE_CATALOG) {
-      particleGrid.appendChild(
-        el('button', {
-          className: `option-pill ${this.config.particles === pt.id ? 'is-active' : ''}`,
-          type: 'button',
-          text: pt.name,
-          onClick: () => {
-            this.config = { ...this.config, particles: pt.id };
-            this.syncEngine();
-            this.renderAtmosphereTab();
-          },
-        }),
-      );
-    }
-
-    const musicGrid = el('div', { className: 'option-grid' });
+    const musicStrip = el('div', { className: 'option-strip' });
     for (const m of MUSIC_CATALOG) {
-      musicGrid.appendChild(
+      musicStrip.appendChild(
         el('button', {
           className: `option-pill ${this.config.musicPreset === m.id ? 'is-active' : ''}`,
           type: 'button',
@@ -1003,7 +920,7 @@ export class WorkshopView {
     const previewAudioBtn = el(
       'button',
       {
-        className: 'btn btn-sm',
+        className: 'btn btn-ghost btn-sm',
         type: 'button',
         disabled: this.config.musicPreset === 'sessiz',
         onClick: () => {
@@ -1019,7 +936,7 @@ export class WorkshopView {
       },
       [
         createSvgIcon(this.audioPreviewPlaying ? ICONS.mute : ICONS.music, 13),
-        this.audioPreviewPlaying ? 'Durdur' : 'Melodiyi Dinle',
+        this.audioPreviewPlaying ? 'Durdur' : 'Dinle',
       ],
     );
 
@@ -1028,16 +945,14 @@ export class WorkshopView {
       const trimmed = val.trim();
       if (!trimmed) {
         linkStatus.className = 'input-hint';
-        linkStatus.textContent = 'Opsiyonel: YouTube, YouTube Music veya Spotify parça linki yapıştır.';
+        linkStatus.textContent = 'İstersen YouTube veya Spotify parça linki ekle.';
         return;
       }
       const parsed = parseMusicLink(trimmed);
       if (parsed) {
         linkStatus.className = 'input-hint is-ok';
         linkStatus.textContent =
-          parsed.provider === 'youtube'
-            ? '✓ YouTube parçası bağlandı (alıcı onaylarsa gömülü oynatıcı açılır).'
-            : '✓ Spotify parçası bağlandı.';
+          parsed.provider === 'youtube' ? 'YouTube parçası bağlandı.' : 'Spotify parçası bağlandı.';
       } else {
         linkStatus.className = 'input-hint is-err';
         linkStatus.textContent = 'Geçerli bir youtube.com, youtu.be veya open.spotify.com/track linki gir.';
@@ -1062,38 +977,30 @@ export class WorkshopView {
       },
     });
 
-    this.tabBody.replaceChildren(
-      el('div', {}, [
-        el('div', { className: 'section-heading' }, [el('span', { text: 'Görsel Tema' })]),
-        themeGrid,
+    this.trayEl.replaceChildren(
+      el('div', { className: 'tray-row' }, [
+        el('span', { className: 'tray-label', text: 'Tema' }),
+        themeStrip,
       ]),
-      el('div', {}, [
-        el('div', { className: 'section-heading' }, [el('span', { text: 'Buket Sarımı' })]),
-        wrapGrid,
+      el('div', { className: 'tray-row' }, [
+        el('span', { className: 'tray-label', text: 'Sarım' }),
+        wrapStrip,
       ]),
-      el('div', { className: 'field-group' }, [
-        el('div', { className: 'section-heading' }, [
-          el('span', { text: 'Kurdele Rengi & Etiketi' }),
-        ]),
+      el('div', { className: 'inline-row' }, [
+        el('span', { className: 'tray-label', text: 'Kurdele' }),
         ribbonSwatches,
         ribbonInput,
       ]),
-      el('div', {}, [
-        el('div', { className: 'section-heading' }, [el('span', { text: 'Parçacık Atmosferi' })]),
-        particleGrid,
+      el('div', { className: 'tray-row' }, [
+        el('span', { className: 'tray-label', text: 'Parçacık' }),
+        particleStrip,
       ]),
-      el('div', { className: 'field-group' }, [
-        el('div', { className: 'section-heading' }, [
-          el('span', { text: 'Dahili Prosedürel Müzik' }),
-          previewAudioBtn,
-        ]),
-        musicGrid,
+      el('div', { className: 'tray-row' }, [
+        el('span', { className: 'tray-label', text: 'Melodi' }),
+        musicStrip,
+        previewAudioBtn,
       ]),
-      el('div', { className: 'field-group' }, [
-        el('label', { className: 'field-label', text: 'YouTube / Spotify Şarkı Linki' }),
-        musicLinkInput,
-        linkStatus,
-      ]),
+      el('div', { className: 'field-group' }, [musicLinkInput, linkStatus]),
     );
   }
 
@@ -1104,7 +1011,7 @@ export class WorkshopView {
       className: 'text-input',
       type: 'text',
       value: this.recipientName,
-      placeholder: 'Örn: Deniz (opsiyonel)',
+      placeholder: 'Kime? (örn: Deniz)',
       maxLength: LIMITS.MAX_NAME_LENGTH,
       onInput: (ev) => {
         this.recipientName = (ev.target as HTMLInputElement).value.slice(0, LIMITS.MAX_NAME_LENGTH);
@@ -1116,7 +1023,7 @@ export class WorkshopView {
       className: 'text-input',
       type: 'text',
       value: this.senderName,
-      placeholder: 'Örn: Enes (opsiyonel)',
+      placeholder: 'Kimden? (örn: Enes)',
       maxLength: LIMITS.MAX_NAME_LENGTH,
       onInput: (ev) => {
         this.senderName = (ev.target as HTMLInputElement).value.slice(0, LIMITS.MAX_NAME_LENGTH);
@@ -1127,7 +1034,7 @@ export class WorkshopView {
     const noteArea = el('textarea', {
       className: 'text-area',
       value: this.note,
-      placeholder: 'Alıcının buketi açtığında okuyacağı içten notunu buraya yaz...',
+      placeholder: 'Buket açıldığında görünecek içten notunu yaz...',
       maxLength: LIMITS.MAX_NOTE_LENGTH,
       onInput: (ev) => {
         this.note = (ev.target as HTMLTextAreaElement).value.slice(0, LIMITS.MAX_NOTE_LENGTH);
@@ -1137,9 +1044,9 @@ export class WorkshopView {
       },
     });
 
-    const sealGrid = el('div', { className: 'option-grid-3' });
+    const sealStrip = el('div', { className: 'option-strip' });
     for (const s of SEAL_CATALOG) {
-      sealGrid.appendChild(
+      sealStrip.appendChild(
         el('button', {
           className: `option-pill ${this.config.seal.style === s.id ? 'is-active' : ''}`,
           type: 'button',
@@ -1160,7 +1067,7 @@ export class WorkshopView {
       className: 'text-input',
       type: 'text',
       value: this.config.seal.monogram,
-      placeholder: 'Baş harfler (örn: ED)',
+      placeholder: 'Baş harf (örn: ED)',
       maxLength: LIMITS.MAX_MONOGRAM_LENGTH,
       onInput: (ev) => {
         const clean = sanitizeMonogram((ev.target as HTMLInputElement).value);
@@ -1172,49 +1079,39 @@ export class WorkshopView {
       },
     });
 
-    this.tabBody.replaceChildren(
-      el('div', { className: 'field-group' }, [
-        el('label', { className: 'field-label', text: 'Kime Hazırlanıyor?' }),
-        recipientInput,
-      ]),
-      el('div', { className: 'field-group' }, [
-        el('label', { className: 'field-label', text: 'Gönderen Adı' }),
-        senderInput,
-      ]),
+    this.trayEl.replaceChildren(
+      el('div', { className: 'note-grid' }, [recipientInput, senderInput]),
       el('div', { className: 'field-group' }, [
         el('label', { className: 'field-label' }, [
-          el('span', { text: 'Buket Notu' }),
+          el('span', { text: 'Buket notu' }),
           noteCount,
         ]),
         noteArea,
       ]),
-      el('div', { className: 'field-group' }, [
-        el('div', { className: 'section-heading' }, [
-          el('span', { text: 'Açılış Zarfı Balmumu Mührü' }),
+      el('div', { className: 'tray-row' }, [
+        el('div', { className: 'inline-row' }, [
+          el('span', { className: 'tray-label', text: 'Mühür' }),
+          sealStrip,
+          this.config.seal.style === 'monogram' ? monogramInput : null,
         ]),
-        sealGrid,
-        this.config.seal.style === 'monogram' ? monogramInput : null,
-      ]),
-      el('div', { className: 'field-group' }, [
-        el('div', { className: 'section-heading' }, [el('span', { text: 'Hatıra Kartı İndir' })]),
         el('div', { className: 'inline-row' }, [
           el(
             'button',
             {
-              className: 'btn btn-sm',
+              className: 'btn btn-ghost btn-sm',
               type: 'button',
               onClick: () => this.exportImage('story'),
             },
-            [createSvgIcon(ICONS.download, 14), '9:16 Story PNG'],
+            [createSvgIcon(ICONS.download, 13), '9:16 Story'],
           ),
           el(
             'button',
             {
-              className: 'btn btn-sm',
+              className: 'btn btn-ghost btn-sm',
               type: 'button',
               onClick: () => this.exportImage('square'),
             },
-            [createSvgIcon(ICONS.download, 14), '1:1 Kare PNG'],
+            [createSvgIcon(ICONS.download, 13), 'Kare PNG'],
           ),
         ]),
       ]),
@@ -1282,7 +1179,7 @@ export class WorkshopView {
     a.href = dataUrl;
     a.download = `buki-${format}.png`;
     a.click();
-    showToast(format === 'story' ? '9:16 Story PNG indirildi!' : '1:1 Kare PNG indirildi!');
+    showToast(format === 'story' ? '9:16 Story PNG indirildi.' : 'Kare PNG indirildi.');
   }
 
   private async handleShare(): Promise<void> {
@@ -1292,7 +1189,7 @@ export class WorkshopView {
 
     if (this.config.musicLink && !parseMusicLink(this.config.musicLink)) {
       this.switchTab('atmosphere');
-      showToast('Lütfen geçerli bir YouTube veya Spotify parça linki gir veya alanı boş bırak.');
+      showToast('Geçerli bir YouTube veya Spotify parça linki gir ya da alanı boş bırak.');
       return;
     }
 

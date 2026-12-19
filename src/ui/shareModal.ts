@@ -71,7 +71,7 @@ export function openShareModal(options: ShareModalOptions): void {
           type: 'button',
           onClick: () => void copyLink(),
         },
-        [createLiquidOrb(ICONS.copy, 13), 'Linki Kopyala'],
+        [createLiquidOrb(undefined, 15), 'Linki kopyala'],
       ),
       el(
         'a',

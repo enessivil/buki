@@ -1,54 +1,49 @@
+/* Open Full-Canvas Atelier Stage + Floating Bottom Glass Dock */
 .workshop-shell {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  display: grid;
-  grid-template-columns: 1fr 416px;
-  grid-template-rows: auto 1fr;
-  padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
-    max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-  gap: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: max(16px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+    max(14px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  gap: 10px;
   z-index: 10;
 }
 
+/* Quiet Floating Header (no boxy container around brand) */
 .workshop-topbar {
-  grid-column: 1 / 2;
-  grid-row: 1 / 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
-  pointer-events: none;
-  animation: cinematicFadeUp 0.55s var(--ease-cinematic) both;
 }
 
 .workshop-topbar > * {
   pointer-events: auto;
 }
 
-.brand-mark {
+.brand-lockup {
   display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 14px;
-  border-radius: var(--radius-pill);
+  align-items: baseline;
+  gap: 12px;
 }
 
 .brand-title {
   font-family: var(--font-display);
-  font-size: 25px;
+  font-size: clamp(28px, 3.2vw, 36px);
   font-weight: 800;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
   line-height: 1;
+  text-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
 }
 
-.brand-sub {
-  font-size: 11px;
-  color: var(--text-muted);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  font-weight: 600;
+.eco-whisper {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
 }
 
 .topbar-right {
@@ -66,83 +61,90 @@
 }
 
 .tone-btn {
-  padding: 6px 12px;
+  padding: 6px 13px;
   border-radius: var(--radius-pill);
   font-family: var(--font-display);
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--text-secondary);
-  transition: background 0.25s ease, color 0.25s ease, transform 0.2s var(--ease-spring), box-shadow 0.25s ease;
+  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .tone-btn.is-active {
-  background: var(--glass-btn-primary-bg);
+  background: var(--glass-pill-primary);
   color: var(--text-primary);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.55), 0 4px 12px rgba(0, 0, 0, 0.24);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.72), 0 4px 12px rgba(0, 0, 0, 0.2);
 }
 
-/* Floating Animated Pixel-Art Florist HUD */
-.stage-hud {
-  grid-column: 1 / 2;
-  grid-row: 2 / 3;
+/* Middle open canvas zone — holds only optional drawing bar */
+.stage-middle {
+  flex: 1;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  align-items: flex-start;
-  gap: 10px;
+  align-items: center;
   pointer-events: none;
-  padding-bottom: 4px;
-  animation: cinematicFadeUp 0.65s var(--ease-cinematic) 0.08s both;
+  min-height: 0;
 }
 
 .draw-floating-bar {
   pointer-events: auto;
-  align-self: center;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 12px;
+  padding: 7px 12px;
   border-radius: var(--radius-pill);
   flex-wrap: wrap;
-  animation: cinematicPop 0.3s var(--ease-spring);
+  margin-bottom: 8px;
+  animation: modalReveal 0.26s var(--ease-spring);
 }
 
-.dialogue-card {
-  pointer-events: auto;
-  max-width: 470px;
-  border-radius: var(--radius-lg);
-  padding: 12px 16px;
+/* Bottom Constellation: Storybook Pixel Florist (left) + Floating Atelier Dock (center/right) */
+.atelier-bottom {
   display: flex;
-  gap: 14px;
-  align-items: center;
-  transition: transform 0.24s var(--ease-spring), border-color 0.24s ease;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  pointer-events: none;
+  animation: stageEntrance 0.6s var(--ease-cinematic) both;
 }
 
-.dialogue-card:hover {
-  border-color: var(--border-strong);
+.atelier-bottom > * {
+  pointer-events: auto;
+}
+
+/* Illustrated Storybook Pixel-Art Florist Kiosk */
+.dialogue-card {
+  width: min(350px, 34vw);
+  border-radius: var(--radius-lg);
+  padding: 11px 15px 11px 11px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-shrink: 0;
 }
 
 .dialogue-card.is-speaking-pop {
-  animation: speakingPop 0.34s var(--ease-spring);
+  animation: speakingPop 0.3s var(--ease-spring);
 }
 
 .pixel-florist-frame {
   width: 72px;
   height: 72px;
-  border-radius: 16px;
+  border-radius: 18px;
   overflow: hidden;
   flex-shrink: 0;
-  border: 2px solid var(--border-strong);
+  border: 2px solid rgba(255, 255, 255, 0.45);
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.45),
-    0 8px 20px rgba(0, 0, 0, 0.35);
+    inset 0 1px 1px rgba(255, 255, 255, 0.55),
+    0 8px 20px rgba(0, 0, 0, 0.32);
   background: #131724;
   cursor: pointer;
-  transition: transform 0.24s var(--ease-spring);
+  transition: transform 0.22s var(--ease-spring);
 }
 
-.pixel-florist-frame:hover {
-  transform: scale(1.07) rotate(-2deg);
+.pixel-florist-frame:active {
+  transform: scale(0.94);
 }
 
 .pixel-florist-canvas {
@@ -160,152 +162,140 @@
 
 .dialogue-meta {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 8px;
-  margin-bottom: 4px;
-  flex-wrap: wrap;
+  margin-bottom: 3px;
 }
 
 .dialogue-name {
   font-family: var(--font-display);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--text-primary);
 }
 
 .dialogue-tag {
-  font-size: 10.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--accent-soft);
-  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--playful-2);
 }
 
 .dialogue-text {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 13px;
   line-height: 1.48;
-  color: var(--text-primary);
-  min-height: 2.6em;
+  color: var(--text-secondary);
 }
 
-.stage-footer-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  pointer-events: auto;
-}
-
-.stage-hint {
-  font-size: 11.5px;
-  color: var(--text-muted);
-  padding: 6px 12px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-glass);
-  border: 1px solid var(--border-subtle);
-}
-
-/* Right Artisan Studio Panel */
-.studio-panel {
-  grid-column: 2 / 3;
-  grid-row: 1 / 3;
-  pointer-events: auto;
+/* Floating Atelier Dock */
+.atelier-dock {
+  flex: 1;
+  max-width: 780px;
   border-radius: var(--radius-lg);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  max-height: calc(100vh - 28px);
-  max-height: calc(100dvh - 28px);
-  animation: cinematicFadeUp 0.6s var(--ease-cinematic) 0.05s both;
+  transition: max-height 0.32s var(--ease-cinematic);
 }
 
-.studio-drawer-handle {
-  display: none;
-}
-
-.studio-tabs {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 4px;
-  padding: 10px 10px 8px;
+.dock-tray {
+  padding: 12px 15px 11px;
+  max-height: 268px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
   border-bottom: 1px solid var(--border-subtle);
 }
 
-.studio-tab {
-  padding: 8px 4px;
-  border-radius: var(--radius-pill);
-  font-family: var(--font-display);
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  text-align: center;
-  transition: background 0.22s ease, color 0.22s ease, transform 0.2s var(--ease-spring), box-shadow 0.22s ease;
+.atelier-dock.is-collapsed .dock-tray {
+  display: none;
 }
 
-.studio-tab:hover {
-  background: var(--surface-chip);
-}
-
-.studio-tab.is-active {
-  background: var(--glass-btn-primary-bg);
-  color: var(--text-primary);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.5), 0 4px 12px rgba(0, 0, 0, 0.2);
-}
-
-.studio-body {
-  flex: 1;
-  overflow-y: auto;
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  scrollbar-width: thin;
-  -webkit-overflow-scrolling: touch;
-}
-
-.studio-body > * {
-  animation: tabSlideIn 0.28s var(--ease-cinematic) both;
-}
-
-.section-heading {
+.dock-rail {
+  padding: 9px 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.dock-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.dock-tab {
+  padding: 7px 12px;
+  border-radius: var(--radius-pill);
   font-family: var(--font-display);
-  font-size: 12.5px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-size: 13.5px;
+  font-weight: 600;
   color: var(--text-secondary);
-  margin-bottom: 8px;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.dock-tab:hover {
+  background: var(--surface-chip);
+  color: var(--text-primary);
+}
+
+.dock-tab.is-active {
+  background: var(--glass-pill-primary);
+  color: var(--text-primary);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.65), 0 4px 12px rgba(0, 0, 0, 0.18);
+}
+
+.dock-actions {
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
 }
 
-.swatch-row {
+/* Clean open botanical controls inside tray (zero SaaS boxed grid!) */
+.tray-row {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.tray-label {
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.tray-note {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.swatch-row {
+  display: inline-flex;
   align-items: center;
   gap: 7px;
   flex-wrap: wrap;
 }
 
 .swatch-btn {
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   border: 2px solid transparent;
-  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.32), 0 3px 8px rgba(0, 0, 0, 0.22);
-  transition: transform 0.22s var(--ease-spring), border-color 0.2s ease;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.4), 0 2px 6px rgba(0, 0, 0, 0.2);
+  transition: transform 0.2s var(--ease-spring), border-color 0.18s ease;
 }
 
 [data-theme='paper'] .swatch-btn {
-  box-shadow: inset 0 0 0 1.5px rgba(36, 28, 22, 0.34), 0 3px 8px rgba(54, 42, 32, 0.14);
-}
-
-.swatch-btn:hover {
-  transform: scale(1.14);
+  box-shadow: inset 0 0 0 1.5px rgba(37, 30, 24, 0.28), 0 2px 6px rgba(60, 44, 24, 0.12);
 }
 
 .swatch-btn.is-active {
@@ -313,77 +303,70 @@
   transform: scale(1.18);
 }
 
-.species-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
+.flower-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
 }
 
-.species-card {
+.flower-pill {
   position: relative;
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  background: var(--glass-btn-bg);
-  border: 1px solid var(--border-subtle);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.28), 0 4px 12px rgba(0, 0, 0, 0.16);
-  text-align: left;
-  transition: transform 0.24s var(--ease-spring), border-color 0.2s ease, background 0.2s ease;
-}
-
-.species-card:hover {
-  background: var(--glass-btn-bg-hover);
-  border-color: var(--border-strong);
-  transform: translateY(-2px);
-}
-
-.species-card:active {
-  transform: scale(0.96);
-}
-
-.species-card-top {
-  width: 100%;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: var(--radius-pill);
   font-family: var(--font-display);
-  font-size: 14.5px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 600;
+  background: var(--surface-chip);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.2s var(--ease-spring);
 }
 
-.species-meaning {
+.flower-pill:hover {
+  background: var(--surface-chip-hover);
+  border-color: var(--border-strong);
+}
+
+.flower-pill:active {
+  transform: scale(0.95);
+}
+
+.flower-pill-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.flower-pill-sub {
+  font-family: var(--font-sans);
   font-size: 11px;
+  font-weight: 500;
   color: var(--text-muted);
-}
-
-.species-plus {
-  font-family: var(--font-display);
-  font-size: 13px;
-  color: var(--playful-2);
-  font-weight: 700;
 }
 
 .stem-list {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  align-items: center;
 }
 
 .stem-chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 10px;
+  padding: 4px 10px;
   border-radius: var(--radius-pill);
   font-size: 12px;
   font-weight: 600;
   background: var(--surface-chip);
   border: 1px solid var(--border-subtle);
-  animation: chipPop 0.28s var(--ease-spring);
+  animation: chipPop 0.24s var(--ease-spring);
 }
 
 .stem-dot {
@@ -397,7 +380,7 @@
   font-size: 14px;
   line-height: 1;
   opacity: 0.65;
-  padding: 0 3px;
+  padding: 0 2px;
 }
 
 .stem-remove:hover {
@@ -405,111 +388,57 @@
   color: var(--danger);
 }
 
-.floriography-box {
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  background: var(--eco-soft);
-  border: 1px solid var(--border-subtle);
-}
-
-.floriography-label {
-  font-size: 10.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--eco);
-  margin-bottom: 4px;
-}
-
-.floriography-title {
+.floriography-inline {
   font-family: var(--font-display);
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 700;
-  line-height: 1.25;
+  line-height: 1.3;
 }
 
-.recipe-list {
+.option-strip {
   display: flex;
-  flex-direction: column;
-  gap: 9px;
-}
-
-.recipe-card {
-  width: 100%;
-  text-align: left;
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  background: var(--glass-btn-bg);
-  border: 1px solid var(--border-subtle);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.26);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  transition: transform 0.24s var(--ease-spring), border-color 0.2s ease, background 0.2s ease;
-}
-
-.recipe-card:hover {
-  background: var(--glass-btn-bg-hover);
-  border-color: var(--accent);
-  transform: translateY(-2px);
-}
-
-.recipe-name {
-  font-family: var(--font-display);
-  font-size: 15.5px;
-  font-weight: 700;
-  margin-bottom: 2px;
-}
-
-.recipe-sub {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.option-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 7px;
-}
-
-.option-grid-3 {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  flex-wrap: wrap;
   gap: 7px;
 }
 
 .option-pill {
   position: relative;
   overflow: hidden;
-  padding: 9px 10px;
+  padding: 7px 14px;
   border-radius: var(--radius-pill);
   font-family: var(--font-display);
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
-  background: var(--glass-btn-bg);
+  background: var(--surface-chip);
   border: 1px solid var(--border-subtle);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.32), 0 4px 12px rgba(0, 0, 0, 0.14);
-  text-align: center;
-  transition: transform 0.22s var(--ease-spring), background 0.2s ease, border-color 0.2s ease;
+  color: var(--text-primary);
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.2s var(--ease-spring);
 }
 
 .option-pill:hover {
-  background: var(--glass-btn-bg-hover);
-  transform: translateY(-1px);
+  background: var(--surface-chip-hover);
 }
 
 .option-pill.is-active {
-  background: var(--glass-btn-primary-bg);
-  border-color: var(--accent);
-  color: var(--text-primary);
-  box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.65), 0 6px 16px rgba(0, 0, 0, 0.22);
+  background: var(--glass-pill-primary);
+  border-color: rgba(255, 255, 255, 0.56);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.72), 0 4px 12px rgba(0, 0, 0, 0.18);
+}
+
+[data-theme='paper'] .option-pill.is-active {
+  border-color: var(--border-strong);
+}
+
+.note-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
 }
 
 .field-group {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .field-label {
@@ -526,26 +455,25 @@
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-subtle);
   background: var(--surface-chip);
-  padding: 10px 12px;
-  font-size: 14px;
+  padding: 9px 12px;
+  font-size: 13.5px;
   color: var(--text-primary);
-  transition: border-color 0.2s ease, background 0.2s ease;
 }
 
 .text-input:focus,
 .text-area:focus {
-  border-color: var(--accent);
+  border-color: var(--border-strong);
   background: var(--surface-chip-hover);
 }
 
 .text-area {
   resize: vertical;
-  min-height: 92px;
-  line-height: 1.5;
+  min-height: 70px;
+  line-height: 1.48;
 }
 
 .input-hint {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-muted);
 }
 
@@ -566,47 +494,25 @@
 
 .inline-row > .text-input {
   flex: 1;
-  min-width: 140px;
-}
-
-.studio-footer {
-  padding: 12px 14px;
-  border-top: 1px solid var(--border-subtle);
-  display: flex;
-  gap: 8px;
-}
-
-.studio-footer .btn-primary {
-  flex: 1;
+  min-width: 160px;
 }
 
 @keyframes speakingPop {
   0% {
-    transform: scale(0.98);
+    transform: scale(0.985);
   }
   55% {
-    transform: scale(1.018);
+    transform: scale(1.015);
   }
   100% {
     transform: scale(1);
   }
 }
 
-@keyframes tabSlideIn {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 @keyframes chipPop {
   from {
     opacity: 0;
-    transform: scale(0.84);
+    transform: scale(0.86);
   }
   to {
     opacity: 1;
@@ -614,102 +520,94 @@
   }
 }
 
-/* Tablet & Mobile Full Responsive Drawer */
+/* Tablet & Mobile Responsive */
 @media (max-width: 960px) {
   .workshop-shell {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr auto;
     padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom)) 10px;
     gap: 8px;
   }
 
-  .workshop-topbar {
-    grid-column: 1 / 2;
-    grid-row: 1 / 2;
-  }
-
-  .brand-sub {
+  .eco-whisper {
     display: none;
   }
 
-  .stage-hud {
-    grid-column: 1 / 2;
-    grid-row: 2 / 3;
-    padding-bottom: 0;
+  .atelier-bottom {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
   }
 
   .dialogue-card {
-    max-width: 100%;
-    padding: 9px 11px;
+    width: 100%;
+    padding: 8px 12px 8px 8px;
     gap: 10px;
   }
 
   .pixel-florist-frame {
-    width: 56px;
-    height: 56px;
-    border-radius: 13px;
+    width: 54px;
+    height: 54px;
+    border-radius: 14px;
   }
 
   .dialogue-text {
     font-size: 12.5px;
-    min-height: 2em;
   }
 
-  .stage-hint {
-    display: none;
+  .atelier-dock {
+    max-width: 100%;
   }
 
-  .studio-panel {
-    grid-column: 1 / 2;
-    grid-row: 3 / 4;
-    max-height: 46vh;
-    max-height: 46dvh;
-    transition: max-height 0.32s var(--ease-cinematic);
+  .dock-tray {
+    max-height: 30vh;
+    max-height: 30dvh;
+    padding: 11px 12px;
   }
 
-  .studio-panel.is-collapsed {
-    max-height: 54px;
+  .dock-rail {
+    padding: 8px 10px;
+    gap: 8px;
   }
 
-  .studio-drawer-handle {
-    display: flex;
-    align-items: center;
+  .dock-tabs {
+    width: 100%;
     justify-content: space-between;
-    padding: 9px 14px;
-    font-family: var(--font-display);
-    font-size: 13.5px;
-    font-weight: 700;
-    color: var(--text-secondary);
-    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .dock-tab {
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+
+  .dock-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .dock-actions .btn-primary {
+    flex: 1;
+  }
+
+  .note-grid {
+    grid-template-columns: 1fr;
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 440px) {
   .brand-title {
-    font-size: 21px;
-  }
-
-  .pill-badge {
-    font-size: 11px;
-    padding: 5px 10px;
+    font-size: 24px;
   }
 
   .tone-btn {
     padding: 5px 9px;
-    font-size: 11.5px;
+    font-size: 12px;
   }
 
-  .studio-tab {
-    font-size: 11.5px;
-    padding: 7px 2px;
-  }
-
-  .btn {
+  .flower-pill {
+    padding: 6px 10px;
     font-size: 13px;
-    padding: 8px 13px;
   }
 
-  .btn-primary {
-    padding-left: 7px;
+  .flower-pill-sub {
+    display: none;
   }
 }

@@ -55,7 +55,6 @@ export function el<K extends keyof HTMLElementTagNameMap>(
     if (attrs.onClick) {
       const handler = attrs.onClick;
       node.addEventListener('click', (ev) => {
-        // Subtle tactile micro-haptic on supported mobile devices
         if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
           navigator.vibrate(6);
         }
@@ -80,7 +79,10 @@ export function el<K extends keyof HTMLElementTagNameMap>(
  * Renders relaxed multicolor joyful typography (word-by-word or letter-by-letter)
  * safely using textContent spans styled with CSS theme-aware color tokens.
  */
-export function buildColorfulText(text: string, mode: 'words' | 'letters' = 'words'): DocumentFragment {
+export function buildColorfulText(
+  text: string,
+  mode: 'words' | 'letters' = 'words',
+): DocumentFragment {
   const frag = document.createDocumentFragment();
   const units = mode === 'letters' ? Array.from(text) : text.split(/(\s+)/);
   let colorIdx = 0;
@@ -100,16 +102,62 @@ export function buildColorfulText(text: string, mode: 'words' | 'letters' = 'wor
   return frag;
 }
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+let prismGradSeq = 0;
+
 /**
- * Creates a glossy Liquid Glass circular icon medallion matching the reference pill button.
+ * Creates a glossy 3D chrome-rimmed Liquid Glass orb containing a vibrant
+ * 4-color prism star (matching the uploaded Liquid Glass pill reference).
  */
-export function createLiquidOrb(iconPaths: readonly string[], size = 15): HTMLSpanElement {
+export function createLiquidOrb(iconPaths?: readonly string[], size = 16): HTMLSpanElement {
+  if (!iconPaths) {
+    prismGradSeq += 1;
+    const gradId = `buki-prism-${prismGradSeq}`;
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('width', String(size));
+    svg.setAttribute('height', String(size));
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+
+    const defs = document.createElementNS(SVG_NS, 'defs');
+    const lg = document.createElementNS(SVG_NS, 'linearGradient');
+    lg.setAttribute('id', gradId);
+    lg.setAttribute('x1', '12%');
+    lg.setAttribute('y1', '10%');
+    lg.setAttribute('x2', '86%');
+    lg.setAttribute('y2', '92%');
+
+    const stops: Array<[string, string]> = [
+      ['0%', '#FF7868'],
+      ['34%', '#FFE484'],
+      ['64%', '#FFFFFF'],
+      ['100%', '#4C9EFF'],
+    ];
+    for (const [offset, color] of stops) {
+      const st = document.createElementNS(SVG_NS, 'stop');
+      st.setAttribute('offset', offset);
+      st.setAttribute('stop-color', color);
+      lg.appendChild(st);
+    }
+    defs.appendChild(lg);
+    svg.appendChild(defs);
+
+    const star = document.createElementNS(SVG_NS, 'path');
+    star.setAttribute(
+      'd',
+      'M12 2.2C12.7 7.6 16.4 11.3 21.8 12C16.4 12.7 12.7 16.4 12 21.8C11.3 16.4 7.6 12.7 2.2 12C7.6 11.3 11.3 7.6 12 2.2Z',
+    );
+    star.setAttribute('fill', `url(#${gradId})`);
+    svg.appendChild(star);
+
+    return el('span', { className: 'liquid-orb' }, [svg]);
+  }
+
   return el('span', { className: 'liquid-orb' }, [createSvgIcon(iconPaths, size)]);
 }
 
 /**
- * Attaches global lightweight pointer specular tracking for Liquid Glass buttons
- * (zero per-button listener overhead via event delegation).
+ * Lightweight pointer specular tracking for Liquid Glass controls via event delegation.
  */
 let specularBound = false;
 export function initLiquidSpecularTracking(): void {
@@ -120,7 +168,7 @@ export function initLiquidSpecularTracking(): void {
     'pointermove',
     (ev) => {
       const target = (ev.target as HTMLElement | null)?.closest<HTMLElement>(
-        '.btn, .option-pill, .species-card, .recipe-card',
+        '.btn, .option-pill, .flower-pill',
       );
       if (!target) return;
       const rect = target.getBoundingClientRect();
@@ -133,8 +181,6 @@ export function initLiquidSpecularTracking(): void {
     { passive: true },
   );
 }
-
-const SVG_NS = 'http://www.w3.org/2000/svg';
 
 export function createSvgIcon(paths: readonly string[], size = 18): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
@@ -193,6 +239,8 @@ export const ICONS = {
     'M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6Z',
   ],
   shield: ['M12 2l7 4v6c0 5-3.4 9.2-7 10-3.6-.8-7-5-7-10V6l7-4Z'],
+  chevronDown: ['M6 9l6 6 6-6'],
+  chevronUp: ['M18 15l-6-6-6 6'],
 } as const;
 
 let toastTimer: number | null = null;

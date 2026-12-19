@@ -6,15 +6,15 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
-    max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  padding: max(16px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
 }
 
 .surprise-topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
@@ -42,13 +42,12 @@
 }
 
 .note-card {
-  width: min(470px, 100%);
+  width: min(460px, 100%);
   border-radius: var(--radius-lg);
   padding: 18px 20px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  animation: cinematicFadeUp 0.7s var(--ease-cinematic) both;
 }
 
 .note-card-header {
@@ -60,10 +59,8 @@
 
 .note-recipient {
   font-family: var(--font-display);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--playful-0);
 }
 
@@ -72,7 +69,7 @@
   font-family: var(--font-display);
   font-size: clamp(19px, 3vw, 24px);
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.42;
   white-space: pre-wrap;
   word-break: break-word;
   color: var(--text-primary);
@@ -88,7 +85,7 @@
 }
 
 .note-sender {
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--text-secondary);
 }
@@ -103,7 +100,7 @@
 .music-card {
   margin-top: 4px;
   padding: 10px 12px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: var(--surface-chip);
   border: 1px solid var(--border-subtle);
   display: flex;
@@ -120,7 +117,7 @@
 }
 
 .music-card-title {
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--text-primary);
 }
@@ -133,7 +130,7 @@
 }
 
 .eco-stamp {
-  padding: 9px 14px;
+  padding: 8px 14px;
   border-radius: var(--radius-pill);
   font-size: 12px;
   color: var(--text-secondary);
@@ -149,7 +146,7 @@
   gap: 8px;
 }
 
-/* Sealed Wax Envelope Curtain with Cinematic Iris Dissolve */
+/* Sealed Wax Envelope Curtain */
 .seal-curtain {
   position: fixed;
   inset: 0;
@@ -158,14 +155,14 @@
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: radial-gradient(circle at 50% 42%, rgba(28, 18, 38, 0.94), rgba(5, 6, 10, 0.99));
+  background: radial-gradient(circle at 50% 42%, rgba(28, 22, 42, 0.94), rgba(7, 9, 16, 0.99));
   backdrop-filter: blur(22px);
   -webkit-backdrop-filter: blur(22px);
   transition: opacity 0.72s var(--ease-cinematic), transform 0.72s var(--ease-cinematic), filter 0.72s ease;
 }
 
 [data-theme='paper'] .seal-curtain {
-  background: radial-gradient(circle at 50% 42%, rgba(250, 243, 233, 0.96), rgba(235, 222, 204, 0.99));
+  background: radial-gradient(circle at 50% 42%, rgba(252, 244, 220, 0.96), rgba(242, 226, 186, 0.99));
 }
 
 .seal-curtain.is-opening {
@@ -177,7 +174,7 @@
 
 .envelope-card {
   width: min(440px, 100%);
-  border-radius: 30px;
+  border-radius: 32px;
   padding: 36px 28px;
   text-align: center;
   position: relative;
@@ -185,18 +182,7 @@
   flex-direction: column;
   align-items: center;
   gap: 16px;
-  animation: cinematicPop 0.55s var(--ease-spring);
-}
-
-.ribbon-hairline {
-  position: absolute;
-  left: 24px;
-  right: 24px;
-  top: 50%;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--border-strong), transparent);
-  pointer-events: none;
-  opacity: 0.45;
+  animation: modalReveal 0.5s var(--ease-spring);
 }
 
 .wax-seal {
@@ -206,7 +192,7 @@
   background: radial-gradient(circle at 32% 30%, var(--accent), var(--seal-dark));
   box-shadow:
     0 14px 36px var(--accent-soft),
-    inset 0 2px 6px rgba(255, 255, 255, 0.42),
+    inset 0 2px 6px rgba(255, 255, 255, 0.45),
     inset 0 -4px 12px rgba(0, 0, 0, 0.42);
   display: flex;
   align-items: center;
@@ -215,8 +201,7 @@
   font-family: var(--font-display);
   font-size: 32px;
   font-weight: 800;
-  letter-spacing: 0.04em;
-  animation: sealPulse 2.8s ease-in-out infinite;
+  animation: sealPulse 3s ease-in-out infinite;
 }
 
 .seal-shockwave {
@@ -240,35 +225,35 @@
   font-family: var(--font-display);
   font-size: clamp(26px, 4.5vw, 35px);
   font-weight: 800;
-  line-height: 1.15;
+  line-height: 1.16;
 }
 
 .envelope-sub {
   margin: 0;
-  font-size: 13.5px;
-  line-height: 1.55;
+  font-size: 14px;
+  line-height: 1.56;
   color: var(--text-secondary);
 }
 
 .envelope-cta {
   margin-top: 8px;
-  padding: 11px 24px 11px 10px;
+  padding: 10px 24px 10px 9px;
   font-size: 16px;
 }
 
 .floriography-drawer {
   position: fixed;
-  top: 68px;
-  right: 16px;
+  top: 70px;
+  right: 20px;
   z-index: 30;
   width: min(340px, calc(100vw - 32px));
-  max-height: 62vh;
-  max-height: 62dvh;
+  max-height: 60vh;
+  max-height: 60dvh;
   overflow-y: auto;
   border-radius: var(--radius-lg);
   padding: 16px;
   pointer-events: auto;
-  animation: cinematicPop 0.3s var(--ease-spring);
+  animation: modalReveal 0.26s var(--ease-spring);
 }
 
 .floriography-item {
@@ -286,7 +271,7 @@
     transform: scale(1);
   }
   50% {
-    transform: scale(1.06);
+    transform: scale(1.05);
   }
 }
 

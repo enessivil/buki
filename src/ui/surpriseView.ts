@@ -106,44 +106,41 @@ export class SurpriseView {
     brandWordmark.appendChild(buildColorfulText('Buki', 'letters'));
 
     const topbar = el('header', { className: 'surprise-topbar' }, [
-      el('div', { className: 'brand-mark glass-panel' }, [
-        createSvgIcon(ICONS.flower, 18),
-        brandWordmark,
-      ]),
+      brandWordmark,
       el('div', { className: 'surprise-actions' }, [
         payload.config.musicPreset !== 'sessiz' ? muteBtn : null,
         el(
           'button',
           {
-            className: 'btn btn-sm',
+            className: 'btn btn-ghost btn-sm',
             type: 'button',
             onClick: () => {
               this.renderer.replayGrowth(0.32);
               showToast('Buket yeniden filizleniyor...');
             },
           },
-          [createSvgIcon(ICONS.refresh, 14), 'Tekrar Büyüt'],
+          [createSvgIcon(ICONS.refresh, 14), 'Tekrar büyüt'],
         ),
         el(
           'button',
           {
-            className: 'btn btn-sm',
+            className: 'btn btn-ghost btn-sm',
             type: 'button',
             onClick: () => {
               this.floriographyOpen = !this.floriographyOpen;
               floriographyDrawer.style.display = this.floriographyOpen ? 'block' : 'none';
             },
           },
-          [createSvgIcon(ICONS.sparkle, 14), 'Çiçeklerin Dili'],
+          [createSvgIcon(ICONS.sparkle, 14), 'Çiçeklerin dili'],
         ),
         el(
           'button',
           {
-            className: 'btn btn-sm',
+            className: 'btn btn-ghost btn-sm',
             type: 'button',
             onClick: () => downloadPoster('story'),
           },
-          [createSvgIcon(ICONS.download, 14), 'Story İndir'],
+          [createSvgIcon(ICONS.download, 14), 'Story indir'],
         ),
         el(
           'button',
@@ -152,7 +149,7 @@ export class SurpriseView {
             type: 'button',
             onClick: () => options.onBackToWorkshop(),
           },
-          [createLiquidOrb(ICONS.flower, 12), isPreview ? 'Tezgâha Dön' : 'Sen de Hazırla'],
+          [createLiquidOrb(undefined, 13), isPreview ? 'Tezgâha dön' : 'Sen de hazırla'],
         ),
       ]),
     ]);
@@ -299,9 +296,8 @@ export class SurpriseView {
     ]);
 
     const ecoStamp = el('div', { className: 'eco-stamp glass-panel' }, [
-      el('span', { className: 'eco-dot' }),
       el('span', {
-        text: `Bu buket için 0 çiçek koparıldı, 0 gr ambalaj harcandı · ${payload.config.flowers.length} dal`,
+        text: `Bu buket için 0 çiçek koparıldı, 0 gr ambalaj harcandı (${payload.config.flowers.length} dijital dal)`,
       }),
     ]);
 
@@ -362,7 +358,7 @@ export class SurpriseView {
           }, 760);
         },
       },
-      [createLiquidOrb(ICONS.sparkle, 15), 'Buketi Aç'],
+      [createLiquidOrb(undefined, 17), 'Buketi aç'],
     );
 
     const curtain = el('div', { className: 'seal-curtain' }, [
