@@ -1,6 +1,8 @@
 # Buki — Solmayan 3B Dijital Çiçek Atölyesi
 
 > **0 çiçek koparıldı · 0 gr ambalaj harcandı · 0 TL sunucu maliyeti**
+>
+> **Canlı Demo:** https://enessivil.github.io/buki/
 
 **Buki**, harici ağır 3B kütüphane kullanmadan tamamen saf TypeScript ve HTML5 2D Canvas üzerine kurulu prosedürel **3B nokta-çizgi (*point-line*) botanik motoru**, diyalog tabanlı **Türkçe çiçekçi simülasyonu**, sıfır dosyalı **Web Audio sentezleyicisi** ve **Cloudflare Pages + D1 + Stateless URL-Hash hibrit paylaşım** mimarisini birleştiren açık kaynaklı bir dijital buket deneyimidir.
 

@@ -11,6 +11,8 @@ import { parseCurrentRoute } from './ui/router';
 import { SurpriseView } from './ui/surpriseView';
 import { WorkshopView } from './ui/workshopView';
 
+const APP_HOME = import.meta.env.BASE_URL || '/';
+
 const appRoot = document.getElementById('app');
 if (!appRoot) {
   throw new Error('#app kapsayıcısı bulunamadı.');
@@ -60,7 +62,7 @@ function mountStatusScreen(title: string, description: string, showRetryHome: bo
             className: 'btn btn-primary envelope-cta',
             type: 'button',
             onClick: () => {
-              window.history.pushState({}, '', '/');
+              window.history.pushState({}, '', APP_HOME);
               mountWorkshop();
             },
           },
@@ -95,7 +97,7 @@ async function resolveAndMount(): Promise<void> {
       container: appRoot!,
       payload: decoded,
       onBackToWorkshop: () => {
-        window.history.pushState({}, '', '/');
+        window.history.pushState({}, '', APP_HOME);
         mountWorkshop();
       },
     });
@@ -127,7 +129,7 @@ async function resolveAndMount(): Promise<void> {
     initialLoves: stored.loves,
     onSendLove: (id) => sendBouquetLove(id),
     onBackToWorkshop: () => {
-      window.history.pushState({}, '', '/');
+      window.history.pushState({}, '', APP_HOME);
       mountWorkshop();
     },
   });

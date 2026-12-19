@@ -43,10 +43,17 @@ function recordLocalSave(flowerCount: number): void {
   }
 }
 
+const IS_STATIC_ONLY = import.meta.env.VITE_STATIC_ONLY === 'true';
+
+function getAppBaseUrl(): string {
+  const base = import.meta.env.BASE_URL || '/';
+  return base.endsWith('/') ? base : `${base}/`;
+}
+
 /**
  * Primary persistence path: attempts Cloudflare Pages + D1 (`POST /api/bouquet`)
  * for a crisp `/b/:id` link with dynamic WhatsApp/IG OG meta preview.
- * Automatically degrades to compressed stateless `/#b=...` link when running locally
+ * Automatically degrades to compressed stateless `#b=...` link when running locally
  * without D1 or on static hosting (GitHub Pages).
  */
 export async function saveBouquetHybrid(
@@ -59,46 +66,48 @@ export async function saveBouquetHybrid(
   }
   const cleanPayload = validated.data;
 
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 4500);
+  if (!IS_STATIC_ONLY) {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 4500);
 
-  try {
-    const res = await fetch('/api/bouquet', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...cleanPayload, turnstileToken }),
-      signal: controller.signal,
-    });
-    window.clearTimeout(timeout);
+    try {
+      const res = await fetch('/api/bouquet', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...cleanPayload, turnstileToken }),
+        signal: controller.signal,
+      });
+      window.clearTimeout(timeout);
 
-    if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
-      const data = (await res.json()) as { id?: string; flowersSaved?: number };
-      if (data.id) {
-        recordLocalSave(cleanPayload.config.flowers.length);
-        return {
-          id: data.id,
-          url: `${window.location.origin}/b/${data.id}`,
-          flowersSaved: data.flowersSaved ?? cleanPayload.config.flowers.length,
-          mode: 'd1',
-        };
+      if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
+        const data = (await res.json()) as { id?: string; flowersSaved?: number };
+        if (data.id) {
+          recordLocalSave(cleanPayload.config.flowers.length);
+          return {
+            id: data.id,
+            url: `${window.location.origin}/b/${data.id}`,
+            flowersSaved: data.flowersSaved ?? cleanPayload.config.flowers.length,
+            mode: 'd1',
+          };
+        }
+      } else if (res.status === 400 || res.status === 429) {
+        const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errBody.error || 'Buket kaydedilemedi.');
       }
-    } else if (res.status === 400 || res.status === 429) {
-      const errBody = (await res.json().catch(() => ({}))) as { error?: string };
-      throw new Error(errBody.error || 'Buket kaydedilemedi.');
+    } catch (err) {
+      window.clearTimeout(timeout);
+      if (err instanceof Error && err.message.includes('Müzik bağlantısı')) {
+        throw err;
+      }
+      // Otherwise fall through to stateless URL-hash mode cleanly
     }
-  } catch (err) {
-    window.clearTimeout(timeout);
-    if (err instanceof Error && err.message.includes('Müzik bağlantısı')) {
-      throw err;
-    }
-    // Otherwise fall through to stateless URL-hash mode cleanly
   }
 
   const encoded = await encodeBouquetPayload(cleanPayload);
   recordLocalSave(cleanPayload.config.flowers.length);
   return {
     id: 'stateless',
-    url: `${window.location.origin}/#b=${encoded}`,
+    url: `${window.location.origin}${getAppBaseUrl()}#b=${encoded}`,
     flowersSaved: cleanPayload.config.flowers.length,
     mode: 'hash',
   };
@@ -108,7 +117,7 @@ export async function createStatelessShareUrl(payload: BouquetPayload): Promise<
   const validated = validateBouquetPayload(payload);
   if (!validated.ok) throw new Error(validated.error);
   const encoded = await encodeBouquetPayload(validated.data);
-  return `${window.location.origin}/#b=${encoded}`;
+  return `${window.location.origin}${getAppBaseUrl()}#b=${encoded}`;
 }
 
 export async function fetchBouquetById(id: string): Promise<StoredBouquetResponse | null> {
@@ -152,20 +161,22 @@ export async function sendBouquetLove(id: string): Promise<number | null> {
 }
 
 export async function fetchGlobalStats(): Promise<GlobalStatsResponse> {
-  try {
-    const res = await fetch('/api/stats');
-    if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
-      const data = (await res.json()) as { totalBouquets?: number; totalFlowersSaved?: number };
-      if (typeof data.totalFlowersSaved === 'number') {
-        return {
-          totalBouquets: data.totalBouquets ?? 0,
-          totalFlowersSaved: data.totalFlowersSaved,
-          source: 'd1',
-        };
+  if (!IS_STATIC_ONLY) {
+    try {
+      const res = await fetch('/api/stats');
+      if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
+        const data = (await res.json()) as { totalBouquets?: number; totalFlowersSaved?: number };
+        if (typeof data.totalFlowersSaved === 'number') {
+          return {
+            totalBouquets: data.totalBouquets ?? 0,
+            totalFlowersSaved: data.totalFlowersSaved,
+            source: 'd1',
+          };
+        }
       }
+    } catch {
+      // Fallback to local stats seamlessly
     }
-  } catch {
-    // Fallback to local stats seamlessly
   }
 
   const local = readLocalStats();
