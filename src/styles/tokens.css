@@ -10,115 +10,152 @@
 
   --dur-press: 160ms;
   --dur-fast: 180ms;
-  --dur-drawer: 280ms;
+  --dur-sheet: 220ms;
+  --dur-drawer: 260ms;
   --dur-toast: 400ms;
   --dur-reveal: 500ms;
 
-  /* Midnight Conservatory base */
-  --bg-base: #070910;
-  --surface-dock: rgba(20, 24, 36, 0.62);
-  --surface-elevated: rgba(24, 28, 42, 0.9);
-  --surface-chip: rgba(235, 242, 255, 0.08);
-  --surface-chip-hover: rgba(235, 242, 255, 0.16);
-  --border-subtle: rgba(235, 244, 255, 0.16);
-  --border-strong: rgba(245, 249, 255, 0.34);
+  /* Velvety Twilight Conservatory base */
+  --bg-base: #0e1324;
+  --surface-dock: rgba(24, 32, 54, 0.62);
+  --surface-elevated: rgba(22, 30, 50, 0.88);
+  --surface-chip: rgba(240, 246, 255, 0.1);
+  --surface-chip-hover: rgba(240, 246, 255, 0.19);
+  --border-subtle: rgba(235, 244, 255, 0.2);
+  --border-strong: rgba(248, 251, 255, 0.42);
 
-  --text-primary: #f7f4ee;
-  --text-secondary: rgba(247, 244, 238, 0.78);
-  --text-muted: rgba(247, 244, 238, 0.54);
+  --text-primary: #f9f6f1;
+  --text-secondary: rgba(249, 246, 241, 0.82);
+  --text-muted: rgba(249, 246, 241, 0.58);
 
-  /* Luminous Liquid Glass (clear pearl-silver lens matching reference) */
+  /* Optical Liquid Glass (frosted pearl lens + prismatic edge specular matching Ask agents) */
+  --island-bg: linear-gradient(
+    180deg,
+    rgba(244, 249, 255, 0.22) 0%,
+    rgba(196, 212, 240, 0.12) 48%,
+    rgba(24, 33, 56, 0.54) 100%
+  );
+  --island-border: rgba(255, 255, 255, 0.36);
+  --island-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.76),
+    inset 0 -1.5px 3px rgba(154, 182, 232, 0.22),
+    0 18px 46px rgba(4, 8, 20, 0.44);
+
+  --sheet-bg: linear-gradient(
+    180deg,
+    rgba(32, 42, 70, 0.82) 0%,
+    rgba(20, 27, 47, 0.88) 100%
+  );
+
   --glass-pill-bg: linear-gradient(
     180deg,
-    rgba(245, 250, 255, 0.28) 0%,
-    rgba(216, 226, 244, 0.14) 50%,
-    rgba(235, 243, 255, 0.2) 100%
+    rgba(250, 253, 255, 0.32) 0%,
+    rgba(218, 230, 248, 0.16) 52%,
+    rgba(240, 247, 255, 0.24) 100%
   );
   --glass-pill-bg-hover: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.38) 0%,
-    rgba(226, 235, 250, 0.2) 50%,
-    rgba(242, 248, 255, 0.28) 100%
+    rgba(255, 255, 255, 0.44) 0%,
+    rgba(228, 238, 252, 0.24) 52%,
+    rgba(246, 250, 255, 0.34) 100%
   );
   --glass-pill-primary: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.38) 0%,
-    rgba(222, 232, 248, 0.22) 48%,
-    rgba(245, 249, 255, 0.3) 100%
+    rgba(255, 255, 255, 0.44) 0%,
+    rgba(224, 236, 252, 0.26) 48%,
+    rgba(248, 251, 255, 0.36) 100%
   );
   --glass-pill-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.78),
-    inset 0 -1.5px 3px rgba(140, 165, 205, 0.24),
-    0 12px 28px rgba(0, 0, 0, 0.38);
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.88),
+    inset 0 -1.5px 3px rgba(154, 180, 224, 0.28),
+    0 10px 26px rgba(4, 8, 20, 0.34);
   --glass-pill-shadow-hover:
-    inset 0 2px 1.5px rgba(255, 255, 255, 0.92),
-    inset 0 -1.5px 3px rgba(155, 180, 220, 0.32),
-    0 16px 34px rgba(0, 0, 0, 0.46);
-  --glass-specular: rgba(255, 255, 255, 0.48);
+    inset 0 2px 1.5px rgba(255, 255, 255, 0.96),
+    inset 0 -1.5px 3px rgba(168, 194, 238, 0.36),
+    0 14px 32px rgba(4, 8, 20, 0.44);
+  --glass-specular: rgba(255, 255, 255, 0.56);
 
   /* Relaxed Imperfect Botanical Multicolor Tokens */
-  --playful-0: #f3a69e;
-  --playful-1: #8bc7ec;
-  --playful-2: #f5a254;
-  --playful-3: #b0cb54;
-  --playful-4: #7ab3ff;
-  --playful-5: #f28499;
+  --playful-0: #f6aaa0;
+  --playful-1: #93cef0;
+  --playful-2: #f8ab5e;
+  --playful-3: #b7d45c;
+  --playful-4: #84bcff;
+  --playful-5: #f68da2;
 
-  --accent: #f3a69e;
-  --accent-soft: rgba(243, 166, 158, 0.2);
+  --accent: #f6aaa0;
+  --accent-soft: rgba(246, 170, 160, 0.22);
   --accent-text: #ffffff;
   --seal-dark: #4c1829;
-  --eco: #7de0b6;
-  --danger: #ff7788;
+  --eco: #7fe5bc;
+  --danger: #ff7e8f;
 
   --radius-sm: 14px;
   --radius-md: 20px;
-  --radius-lg: 28px;
+  --radius-lg: 26px;
   --radius-pill: 999px;
-  --shadow-float: 0 22px 54px rgba(0, 0, 0, 0.46);
+  --shadow-float: 0 20px 52px rgba(4, 8, 20, 0.44);
 }
 
 /* Warm Butter-Cream Stationery Theme echoing uploaded Imperfect Sans reference */
 [data-theme='paper'] {
   --bg-base: #fbf1d7;
   --surface-dock: rgba(255, 250, 236, 0.78);
-  --surface-elevated: rgba(255, 252, 244, 0.96);
-  --surface-chip: rgba(64, 52, 34, 0.06);
-  --surface-chip-hover: rgba(64, 52, 34, 0.12);
-  --border-subtle: rgba(64, 52, 34, 0.13);
-  --border-strong: rgba(64, 52, 34, 0.24);
+  --surface-elevated: rgba(255, 252, 244, 0.95);
+  --surface-chip: rgba(64, 52, 34, 0.07);
+  --surface-chip-hover: rgba(64, 52, 34, 0.14);
+  --border-subtle: rgba(64, 52, 34, 0.14);
+  --border-strong: rgba(64, 52, 34, 0.28);
 
   --text-primary: #251e18;
-  --text-secondary: rgba(37, 30, 24, 0.76);
-  --text-muted: rgba(37, 30, 24, 0.54);
+  --text-secondary: rgba(37, 30, 24, 0.78);
+  --text-muted: rgba(37, 30, 24, 0.56);
+
+  --island-bg: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(252, 245, 228, 0.74) 55%,
+    rgba(255, 252, 244, 0.84) 100%
+  );
+  --island-border: rgba(255, 255, 255, 0.94);
+  --island-shadow:
+    inset 0 1.5px 1.5px rgba(255, 255, 255, 1),
+    inset 0 -1.5px 3px rgba(124, 98, 60, 0.14),
+    0 14px 36px rgba(96, 74, 42, 0.14);
+
+  --sheet-bg: linear-gradient(
+    180deg,
+    rgba(255, 252, 244, 0.92) 0%,
+    rgba(251, 244, 226, 0.94) 100%
+  );
 
   --glass-pill-bg: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.9) 0%,
-    rgba(246, 242, 232, 0.68) 52%,
-    rgba(255, 255, 255, 0.82) 100%
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(246, 240, 226, 0.72) 52%,
+    rgba(255, 255, 255, 0.86) 100%
   );
   --glass-pill-bg-hover: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.98) 0%,
-    rgba(250, 246, 238, 0.84) 52%,
-    rgba(255, 255, 255, 0.94) 100%
+    rgba(255, 255, 255, 0.99) 0%,
+    rgba(250, 245, 234, 0.86) 52%,
+    rgba(255, 255, 255, 0.95) 100%
   );
   --glass-pill-primary: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.96) 0%,
-    rgba(240, 236, 228, 0.78) 50%,
-    rgba(255, 255, 255, 0.9) 100%
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(242, 236, 224, 0.82) 50%,
+    rgba(255, 255, 255, 0.92) 100%
   );
   --glass-pill-shadow:
     inset 0 1.5px 1.5px rgba(255, 255, 255, 1),
     inset 0 -1.5px 2.5px rgba(108, 86, 56, 0.16),
-    0 10px 24px rgba(86, 66, 38, 0.12);
+    0 10px 24px rgba(86, 66, 38, 0.13);
   --glass-pill-shadow-hover:
     inset 0 2px 2px rgba(255, 255, 255, 1),
-    inset 0 -1.5px 2.5px rgba(108, 86, 56, 0.2),
-    0 14px 28px rgba(86, 66, 38, 0.16);
-  --glass-specular: rgba(255, 255, 255, 0.92);
+    inset 0 -1.5px 2.5px rgba(108, 86, 56, 0.22),
+    0 14px 28px rgba(86, 66, 38, 0.18);
+  --glass-specular: rgba(255, 255, 255, 0.94);
 
   /* Exact joyful pigment tones from the uploaded font reference */
   --playful-0: #7f8c28;
@@ -137,19 +174,41 @@
 }
 
 [data-theme='aurora'] {
-  --bg-base: #060e1f;
-  --surface-dock: rgba(12, 24, 44, 0.66);
-  --surface-elevated: rgba(14, 30, 56, 0.92);
+  --bg-base: #0a162c;
+  --surface-dock: rgba(16, 34, 60, 0.64);
+  --surface-elevated: rgba(16, 36, 64, 0.9);
+  --island-bg: linear-gradient(
+    180deg,
+    rgba(220, 244, 255, 0.22) 0%,
+    rgba(164, 214, 246, 0.12) 48%,
+    rgba(16, 36, 64, 0.56) 100%
+  );
+  --sheet-bg: linear-gradient(
+    180deg,
+    rgba(18, 40, 72, 0.84) 0%,
+    rgba(12, 28, 52, 0.9) 100%
+  );
   --accent: #7ad8ff;
-  --accent-soft: rgba(122, 216, 255, 0.18);
+  --accent-soft: rgba(122, 216, 255, 0.2);
   --seal-dark: #0e3854;
 }
 
 [data-theme='velvet'] {
-  --bg-base: #150810;
-  --surface-dock: rgba(34, 15, 26, 0.66);
-  --surface-elevated: rgba(44, 18, 33, 0.92);
+  --bg-base: #1d0e1a;
+  --surface-dock: rgba(44, 20, 36, 0.66);
+  --surface-elevated: rgba(50, 22, 40, 0.9);
+  --island-bg: linear-gradient(
+    180deg,
+    rgba(255, 232, 242, 0.22) 0%,
+    rgba(232, 184, 208, 0.12) 48%,
+    rgba(46, 20, 38, 0.58) 100%
+  );
+  --sheet-bg: linear-gradient(
+    180deg,
+    rgba(56, 24, 44, 0.84) 0%,
+    rgba(36, 15, 29, 0.9) 100%
+  );
   --accent: #f787ad;
-  --accent-soft: rgba(247, 135, 173, 0.2);
+  --accent-soft: rgba(247, 135, 173, 0.22);
   --seal-dark: #4f0e28;
 }

@@ -11,6 +11,7 @@ import {
   showToast,
 } from './dom';
 import { openLegalModal } from './legalModal';
+import { createZoomControls, type ZoomControlsHandle } from './zoomControls';
 
 export interface SurpriseViewOptions {
   container: HTMLElement;
@@ -25,6 +26,7 @@ export interface SurpriseViewOptions {
 export class SurpriseView {
   private readonly renderer: BouquetRenderer;
   private readonly audio: ProceduralAudioEngine;
+  private readonly zoomControls: ZoomControlsHandle;
   private readonly root: HTMLElement;
   private loves: number;
   private hasLoved = false;
@@ -48,7 +50,11 @@ export class SurpriseView {
       onTouchSparkle: (nx, ny) => {
         this.audio.playTouchChime(nx, ny);
       },
+      onZoomChange: (pct) => {
+        this.zoomControls.setPercent(pct);
+      },
     });
+    this.zoomControls = createZoomControls(this.renderer);
     // Hold bouquet dormant until recipient breaks the wax seal
     this.renderer.setGrowthImmediate(0);
 
@@ -371,6 +377,7 @@ export class SurpriseView {
     const shell = el('div', { className: 'surprise-shell' }, [
       topbar,
       floriographyDrawer,
+      el('div', { className: 'surprise-middle' }, [this.zoomControls.element]),
       el('div', { className: 'surprise-bottom' }, [
         noteCard,
         el('div', { className: 'surprise-bottom-right' }, [legalBtn, ecoStamp]),

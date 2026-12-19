@@ -8,7 +8,7 @@ import {
 } from './flowers/helpers';
 import { buildBasisFromUp, lerp, normalize3, sub3, vec3, type Vec3 } from './math3d';
 import { createRng, type SeededRng } from './prng';
-import type { BouquetSceneGeometry, StemPlacement } from './types';
+import type { BouquetSceneGeometry, FlowerHeadAura, StemPlacement } from './types';
 
 const GOLDEN_ANGLE = 2.399963229728653;
 const TIE_POINT = vec3(0, -0.36, 0);
@@ -62,8 +62,8 @@ export function buildBouquetGeometry(config: BouquetConfig): BouquetSceneGeometr
       vec3(stemDir.x * 1.15, Math.max(0.45, stemDir.y), stemDir.z * 1.15 + 0.14),
     );
 
-    const scaleBase = total <= 3 ? 1.08 : total <= 7 ? 0.96 : 0.86;
-    const scale = scaleBase * rng.range(0.92, 1.08);
+    const scaleBase = total <= 3 ? 1.18 : total <= 7 ? 1.06 : 0.96;
+    const scale = scaleBase * rng.range(0.93, 1.08);
 
     placements.push({
       index: origIndex,
@@ -115,10 +115,39 @@ export function buildBouquetGeometry(config: BouquetConfig): BouquetSceneGeometr
     buildWrapCone(builder, config.wrap, config.ribbonColor, total, rng);
   }
 
-  // Generate each botanical stem & blossom
+  // Generate each botanical stem & blossom + soft bloom halo anchors
+  const flowerHeads: FlowerHeadAura[] = [];
+  const auraBaseRadius: Record<StemPlacement['species'], number> = {
+    peony: 0.36,
+    sunflower: 0.36,
+    lily: 0.34,
+    rose: 0.33,
+    orchid: 0.31,
+    tulip: 0.29,
+    daisy: 0.28,
+    lavender: 0.26,
+    babysbreath: 0.22,
+    eucalyptus: 0.2,
+  };
+
   for (const placement of placements) {
     const gen = FLOWER_GENERATORS[placement.species];
     gen(builder, placement, rng);
+
+    flowerHeads.push({
+      x: placement.head.x,
+      y: placement.head.y + 0.05 * placement.scale,
+      z: placement.head.z,
+      anchorX: placement.tie.x,
+      anchorY: placement.tie.y,
+      anchorZ: placement.tie.z,
+      color: placement.color,
+      radius: auraBaseRadius[placement.species] * placement.scale,
+      growthStart: 0.22 + placement.stagger * 0.65,
+      growthEnd: Math.min(0.98, 0.72 + placement.stagger * 0.65),
+      sway: computeSwayWeight(placement.head.y, TIE_POINT.y),
+      phase: placement.phase,
+    });
   }
 
   // Build silk point-line ribbon & bow at pinch tie
@@ -127,6 +156,7 @@ export function buildBouquetGeometry(config: BouquetConfig): BouquetSceneGeometr
   return {
     points: builder.points,
     segments: builder.segments,
+    flowerHeads,
     tiePoint: TIE_POINT,
     ribbonTagAnchor: vec3(0.18, TIE_POINT.y - 0.16, 0.24),
     stemCount: total,

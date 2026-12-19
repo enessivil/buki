@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { buildBouquetGeometry } from '../src/engine/bouquetLayout';
-import { createCamera, projectVec3, simplifyPolyline, vec3 } from '../src/engine/math3d';
+import {
+  createCamera,
+  DEFAULT_CAMERA_ZOOM,
+  getBouquetVerticalAnchor,
+  MAX_CAMERA_ZOOM,
+  MIN_CAMERA_ZOOM,
+  projectVec3,
+  simplifyPolyline,
+  vec3,
+} from '../src/engine/math3d';
 import { createRng } from '../src/engine/prng';
 import { createDefaultBouquetConfig, SPECIES_CATALOG, WRAP_CATALOG } from '../src/shared/constants';
 
@@ -29,6 +38,11 @@ describe('3D botanical engine math & geometry', () => {
     expect(Number.isFinite(p.sx)).toBe(true);
     expect(Number.isFinite(p.sy)).toBe(true);
     expect(p.scale).toBeGreaterThan(0);
+    expect(cam.zoom).toBe(DEFAULT_CAMERA_ZOOM);
+    expect(MIN_CAMERA_ZOOM).toBeLessThan(DEFAULT_CAMERA_ZOOM);
+    expect(MAX_CAMERA_ZOOM).toBeGreaterThan(DEFAULT_CAMERA_ZOOM);
+    expect(getBouquetVerticalAnchor(360, 740)).toBeGreaterThan(0.4);
+    expect(getBouquetVerticalAnchor(1440, 900)).toBeGreaterThan(0.4);
   });
 
   it('simplifies noisy freehand strokes cleanly via RDP', () => {
@@ -57,6 +71,12 @@ describe('3D botanical engine math & geometry', () => {
       const scene = buildBouquetGeometry(config);
       expect(scene.points.length).toBeGreaterThan(400);
       expect(scene.segments.length).toBeGreaterThan(300);
+      expect(scene.flowerHeads.length).toBe(allFlowers.length);
+      for (const head of scene.flowerHeads) {
+        expect(Number.isFinite(head.x)).toBe(true);
+        expect(Number.isFinite(head.y)).toBe(true);
+        expect(head.radius).toBeGreaterThan(0);
+      }
       for (const pt of scene.points) {
         expect(Number.isFinite(pt.x)).toBe(true);
         expect(Number.isFinite(pt.y)).toBe(true);

@@ -1,6 +1,50 @@
-import type { FloristTone } from '../shared/types';
+import type { FloristTone, ThemeId } from '../shared/types';
 
 export type FloristMood = 'idle' | 'talking' | 'happy' | 'thinking';
+
+interface ThemeBackdrop {
+  bgTop: string;
+  bgBottom: string;
+  starA: string;
+  starB: string;
+  starDim: string;
+  isLight: boolean;
+}
+
+const THEME_BACKDROPS: Readonly<Record<ThemeId, ThemeBackdrop>> = {
+  night: {
+    bgTop: '#242D49',
+    bgBottom: '#192138',
+    starA: '#FFE8A3',
+    starB: '#FF9EC1',
+    starDim: '#8FA2CE',
+    isLight: false,
+  },
+  paper: {
+    bgTop: '#F7E7C2',
+    bgBottom: '#ECD7A5',
+    starA: '#E87E52',
+    starB: '#6BA7D6',
+    starDim: '#C9AD75',
+    isLight: true,
+  },
+  aurora: {
+    bgTop: '#163150',
+    bgBottom: '#0F243C',
+    starA: '#8BE5FF',
+    starB: '#C7FFF0',
+    starDim: '#5B88B2',
+    isLight: false,
+  },
+  velvet: {
+    bgTop: '#381B2E',
+    bgBottom: '#26111F',
+    starA: '#FFD0E0',
+    starB: '#FFE499',
+    starDim: '#9A6384',
+    isLight: false,
+  },
+};
 
 interface PixelParticle {
   x: number;
@@ -120,6 +164,7 @@ export class PixelFloristCanvas {
   public readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
   private tone: FloristTone;
+  private theme: ThemeId;
   private mood: FloristMood = 'idle';
   private moodResetTimer: number | null = null;
   private rafId = 0;
@@ -128,8 +173,9 @@ export class PixelFloristCanvas {
   private particles: PixelParticle[] = [];
   private readonly reducedMotion: boolean;
 
-  constructor(initialTone: FloristTone = 'sokak', onPoke?: () => void) {
+  constructor(initialTone: FloristTone = 'sokak', onPoke?: () => void, initialTheme: ThemeId = 'night') {
     this.tone = initialTone;
+    this.theme = initialTheme;
     this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
     this.canvas = document.createElement('canvas');
@@ -171,6 +217,11 @@ export class PixelFloristCanvas {
   public setTone(tone: FloristTone): void {
     this.tone = tone;
     this.triggerHappy();
+    this.drawFrame();
+  }
+
+  public setTheme(theme: ThemeId): void {
+    this.theme = theme;
     this.drawFrame();
   }
 
@@ -225,19 +276,22 @@ export class PixelFloristCanvas {
   private drawFrame(): void {
     const ctx = this.ctx;
     const pal = PALETTES[this.tone];
+    const backdrop = THEME_BACKDROPS[this.theme];
 
-    // Background sky inside pixel portrait frame
-    ctx.fillStyle = pal.bgTop;
+    // Theme-harmonized conservatory sky inside pixel portrait frame
+    ctx.fillStyle = backdrop.bgTop;
     ctx.fillRect(0, 0, PIXEL_GRID_SIZE, 14);
-    ctx.fillStyle = pal.bgBottom;
+    ctx.fillStyle = backdrop.bgBottom;
     ctx.fillRect(0, 14, PIXEL_GRID_SIZE, 10);
 
-    // Subtle twinkling stars in portrait background
-    ctx.fillStyle = 'rgba(255, 240, 184, 0.55)';
+    // Subtle twinkling stars (dark themes) or sunlit petals (paper theme)
     const twinkle = Math.floor(this.elapsed * 2) % 2 === 0;
-    this.px(2, 2, twinkle ? '#FFE8A3' : '#9AA4C4');
-    this.px(21, 3, !twinkle ? '#FF9EC1' : '#9AA4C4');
-    this.px(20, 9, twinkle ? '#8BE5FF' : '#6A7596');
+    this.px(2, 2, twinkle ? backdrop.starA : backdrop.starDim);
+    this.px(21, 3, !twinkle ? backdrop.starB : backdrop.starDim);
+    this.px(20, 9, twinkle ? backdrop.starA : backdrop.starDim);
+    if (backdrop.isLight) {
+      this.px(3, 8, !twinkle ? '#F3A69E' : '#E7CA8E');
+    }
 
     // Vertical bounce offset (idle breathing / joyful hop)
     const bounce =

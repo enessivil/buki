@@ -10,10 +10,13 @@ import { drawFloatingLabels, drawPointLineCharms, drawPointLineStrokes } from '.
 import {
   clamp,
   createCamera,
+  DEFAULT_CAMERA_ZOOM,
   easeOutBack,
   easeOutCubic,
   getBouquetVerticalAnchor,
   lerp,
+  MAX_CAMERA_ZOOM,
+  MIN_CAMERA_ZOOM,
   projectVec3,
   simplifyPolyline,
   smoothstep,
@@ -31,6 +34,8 @@ export interface RendererCallbacks {
   onMoveCharm?: (id: string, x: number, y: number) => void;
   onMoveLabel?: (id: string, x: number, y: number) => void;
   onTouchSparkle?: (normX: number, normY: number) => void;
+  onZoomChange?: (zoomPercent: number) => void;
+  onCanvasTapEmpty?: () => void;
 }
 
 export interface ExportPosterOptions {
@@ -71,8 +76,12 @@ export class BouquetRenderer {
   private brushColor: ColorKey = 'gold';
   private brushSize = 1.15;
 
-  // Pointer interaction state
+  // Pointer & multi-touch pinch interaction state
+  private readonly activePointers = new Map<number, { x: number; y: number }>();
   private activePointerId: number | null = null;
+  private isPinching = false;
+  private pinchStartDist = 0;
+  private pinchStartZoom = DEFAULT_CAMERA_ZOOM;
   private lastPointerX = 0;
   private lastPointerY = 0;
   private pointerDownX = 0;
@@ -80,6 +89,7 @@ export class BouquetRenderer {
   private pointerMoved = false;
   private activeStroke: DrawingStroke | null = null;
   private dragTarget: { type: 'charm' | 'label'; id: string } | null = null;
+  private lastNotifiedZoomPct = 100;
 
   private resizeObserver: ResizeObserver;
   private readonly boundVisibility: () => void;
@@ -174,9 +184,39 @@ export class BouquetRenderer {
     this.brushSize = clamp(size, 0.7, 2.0);
   }
 
+  public getZoomPercent(): number {
+    return Math.round(this.camera.targetZoom * 100);
+  }
+
+  public zoomIn(): number {
+    return this.setTargetZoom(this.camera.targetZoom * 1.2);
+  }
+
+  public zoomOut(): number {
+    return this.setTargetZoom(this.camera.targetZoom / 1.2);
+  }
+
+  public resetView(): number {
+    this.camera.targetYaw = 0.14;
+    this.camera.targetPitch = -0.09;
+    this.autoRotate = true;
+    return this.setTargetZoom(DEFAULT_CAMERA_ZOOM);
+  }
+
+  private setTargetZoom(nextZoom: number): number {
+    const clamped = clamp(nextZoom, MIN_CAMERA_ZOOM, MAX_CAMERA_ZOOM);
+    this.camera.targetZoom = clamped;
+    const pct = Math.round(clamped * 100);
+    if (pct !== this.lastNotifiedZoomPct) {
+      this.lastNotifiedZoomPct = pct;
+      this.callbacks.onZoomChange?.(pct);
+    }
+    return pct;
+  }
+
   public emitCelebrationBurst(): void {
     const cx = this.width * 0.5;
-    const cy = this.height * 0.44;
+    const cy = this.height * getBouquetVerticalAnchor(this.width, this.height);
     this.atmosphere.emitBurst(cx, cy, this.config.ribbonColor, this.config.theme, 26);
     this.atmosphere.emitBurst(cx - 55, cy - 30, 'gold', this.config.theme, 16);
     this.atmosphere.emitBurst(cx + 55, cy - 20, 'ivory', this.config.theme, 16);
@@ -207,8 +247,9 @@ export class BouquetRenderer {
       ...this.camera,
       yaw: this.camera.yaw,
       pitch: this.camera.pitch,
-      zoom: options.format === 'story' ? 1.02 : 0.92,
-      centerY: options.format === 'story' ? -0.14 : 0.08,
+      distance: 3.7,
+      zoom: options.format === 'story' ? 0.96 : 0.9,
+      centerY: options.format === 'story' ? -0.14 : 0.04,
     };
 
     this.renderFrameToContext(octx, outW, outH, exportCam, 1, 1, this.elapsed, 1);
@@ -358,19 +399,37 @@ export class BouquetRenderer {
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, width, height);
 
-    // Soft central botanical aura
+    // Soft central botanical aura + subtle conservatory light mist
+    const anchorY = height * getBouquetVerticalAnchor(width, height);
     const aura = ctx.createRadialGradient(
       width * 0.5,
-      height * 0.44,
-      10,
+      anchorY - Math.min(width, height) * 0.04,
+      12,
       width * 0.5,
-      height * 0.44,
-      Math.min(width, height) * 0.56,
+      anchorY,
+      Math.min(width, height) * 0.62,
     );
     aura.addColorStop(0, theme.ambientGlow);
     aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = aura;
     ctx.fillRect(0, 0, width, height);
+
+    if (!theme.isLight) {
+      // Soft atmospheric bottom mist so Liquid Glass Dynamic Island refracts gentle color
+      const mist = ctx.createRadialGradient(
+        width * 0.5,
+        height * 0.96,
+        10,
+        width * 0.5,
+        height * 0.96,
+        Math.max(width, height) * 0.52,
+      );
+      mist.addColorStop(0, 'rgba(138, 174, 240, 0.13)');
+      mist.addColorStop(0.55, 'rgba(138, 174, 240, 0.04)');
+      mist.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = mist;
+      ctx.fillRect(0, 0, width, height);
+    }
 
     const sinY = Math.sin(cam.yaw);
     const cosY = Math.cos(cam.yaw);
@@ -381,10 +440,57 @@ export class BouquetRenderer {
     const windMul = this.reducedMotion ? 0.12 : 1;
 
     ctx.save();
-    if (!theme.isLight) {
-      ctx.globalCompositeOperation = 'lighter';
-    }
     ctx.lineCap = 'round';
+
+    // 1.5. Velvety radial bloom halos painted with source-over (never blows out to harsh white!)
+    const flowerHeads = this.scene.flowerHeads;
+    for (let i = 0; i < flowerHeads.length; i++) {
+      const head = flowerHeads[i]!;
+      const p = smoothstep(head.growthStart, head.growthEnd, growth);
+      if (p <= 0.02) continue;
+
+      const unfold = easeOutBack(p);
+      const pos = this.displaceVertex(
+        head.x,
+        head.y,
+        head.z,
+        head.anchorX,
+        head.anchorY,
+        head.anchorZ,
+        unfold,
+        head.sway * windMul,
+        head.phase,
+        time,
+      );
+      const proj = projectVec3(pos, cam, width, height, sinY, cosY, sinP, cosP);
+      if (!proj.visible) continue;
+
+      const palette = COLOR_MAP[head.color];
+      // Keep cream-paper halos warm pastel instead of muted grey on ivory stems
+      const haloColor = theme.isLight
+        ? head.color === 'ivory'
+          ? '#EBC986'
+          : palette.lightHighlight
+        : palette.darkPrimary;
+      const haloRad = Math.max(16, head.radius * Math.min(width, height) * 0.25 * Math.min(proj.scale, 1.55) * p);
+      const breath = this.reducedMotion ? 1 : 0.92 + 0.08 * Math.sin(time * 1.9 + head.phase);
+
+      const grad = ctx.createRadialGradient(proj.sx, proj.sy, 0, proj.sx, proj.sy, haloRad);
+      grad.addColorStop(0, haloColor);
+      grad.addColorStop(0.38, haloColor);
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.globalAlpha = (theme.isLight ? 0.085 : 0.16) * p * breath;
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(proj.sx, proj.sy, haloRad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Use luminous 'screen' blending on dark themes so dense overlapping petals stay
+    // vividly colored and dimensional instead of clipping to flat white under 'lighter'.
+    if (!theme.isLight) {
+      ctx.globalCompositeOperation = 'screen';
+    }
 
     // 2. Render 3D point-line segments
     const segments = this.scene.segments;
@@ -430,8 +536,8 @@ export class BouquetRenderer {
       const depthFade = clamp(1.22 - avgDepth * 0.11, 0.28, 1);
 
       ctx.strokeStyle = this.resolveRoleColor(seg.role, seg.color, this.config.theme);
-      ctx.globalAlpha = seg.alpha * p * depthFade * (theme.isLight ? 0.86 : 0.92);
-      ctx.lineWidth = Math.max(0.45, seg.width * Math.min(projA.scale, 1.5));
+      ctx.globalAlpha = seg.alpha * p * depthFade * (theme.isLight ? 0.88 : 0.82);
+      ctx.lineWidth = Math.max(0.55, seg.width * 1.06 * Math.min(projA.scale, 1.55));
       ctx.beginPath();
       ctx.moveTo(projA.sx, projA.sy);
       ctx.lineTo(projB.sx, projB.sy);
@@ -464,12 +570,12 @@ export class BouquetRenderer {
       const proj = projectVec3(pos, cam, width, height, sinY, cosY, sinP, cosP);
       if (!proj.visible) continue;
 
-      const shimmer = this.reducedMotion ? 1 : 0.8 + 0.2 * Math.sin(time * 2.8 + pt.phase);
-      const depthFade = clamp(1.26 - proj.depth * 0.11, 0.3, 1);
-      const rad = Math.max(0.65, pt.size * proj.scale * (0.65 + 0.35 * p));
+      const shimmer = this.reducedMotion ? 1 : 0.82 + 0.18 * Math.sin(time * 2.8 + pt.phase);
+      const depthFade = clamp(1.26 - proj.depth * 0.1, 0.34, 1);
+      const rad = Math.max(0.75, pt.size * 1.04 * Math.min(proj.scale, 1.5) * (0.65 + 0.35 * p));
 
       ctx.fillStyle = this.resolveRoleColor(pt.role, pt.color, this.config.theme);
-      ctx.globalAlpha = pt.alpha * p * depthFade * shimmer;
+      ctx.globalAlpha = pt.alpha * p * depthFade * shimmer * (theme.isLight ? 0.92 : 0.86);
       ctx.beginPath();
       ctx.arc(proj.sx, proj.sy, rad, 0, Math.PI * 2);
       ctx.fill();
@@ -505,6 +611,7 @@ export class BouquetRenderer {
       drawingReveal,
       windGlobal.x,
       this.activeStroke,
+      cam.zoom,
     );
     drawPointLineCharms(
       ctx,
@@ -515,6 +622,7 @@ export class BouquetRenderer {
       time,
       drawingReveal,
       windGlobal.x,
+      cam.zoom,
     );
     drawFloatingLabels(
       ctx,
@@ -525,6 +633,7 @@ export class BouquetRenderer {
       time,
       drawingReveal,
       windGlobal.x,
+      cam.zoom,
     );
   }
 
@@ -608,8 +717,9 @@ export class BouquetRenderer {
     const rect = this.canvas.getBoundingClientRect();
     const minDim = Math.min(rect.width, rect.height) || 1;
     const anchorY = rect.height * getBouquetVerticalAnchor(rect.width, rect.height);
-    const nx = (clientX - rect.left - rect.width * 0.5) / (minDim * 0.5);
-    const ny = (clientY - rect.top - anchorY) / (minDim * 0.5);
+    const scaleHalf = minDim * 0.5 * Math.max(0.5, this.camera.zoom);
+    const nx = (clientX - rect.left - rect.width * 0.5) / scaleHalf;
+    const ny = (clientY - rect.top - anchorY) / scaleHalf;
     return [clamp(nx, -1.15, 1.15), clamp(ny, -1.15, 1.15)];
   }
 
@@ -630,10 +740,34 @@ export class BouquetRenderer {
   }
 
   private bindPointerEvents(): void {
+    const getPinchDistance = (): number => {
+      const pts = Array.from(this.activePointers.values());
+      if (pts.length < 2) return 0;
+      return Math.hypot(pts[0]!.x - pts[1]!.x, pts[0]!.y - pts[1]!.y);
+    };
+
     this.canvas.addEventListener('pointerdown', (ev) => {
-      if (this.activePointerId !== null) return;
+      this.activePointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      try {
+        this.canvas.setPointerCapture(ev.pointerId);
+      } catch {
+        // Ignore synthetic pointer events without capture support
+      }
+
+      // Two-finger pinch-to-zoom on touch screens (whenever not drawing)
+      if (this.activePointers.size === 2 && this.mode !== 'draw') {
+        this.isPinching = true;
+        this.activePointerId = null;
+        this.dragTarget = null;
+        this.activeStroke = null;
+        this.pointerMoved = true;
+        this.pinchStartDist = Math.max(12, getPinchDistance());
+        this.pinchStartZoom = this.camera.targetZoom;
+        return;
+      }
+
+      if (this.activePointerId !== null || this.isPinching) return;
       this.activePointerId = ev.pointerId;
-      this.canvas.setPointerCapture(ev.pointerId);
       this.lastPointerX = ev.clientX;
       this.lastPointerY = ev.clientY;
       this.pointerDownX = ev.clientX;
@@ -668,6 +802,18 @@ export class BouquetRenderer {
     });
 
     this.canvas.addEventListener('pointermove', (ev) => {
+      if (this.activePointers.has(ev.pointerId)) {
+        this.activePointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      }
+
+      if (this.isPinching && this.activePointers.size >= 2) {
+        const dist = getPinchDistance();
+        if (dist > 8 && this.pinchStartDist > 8) {
+          this.setTargetZoom(this.pinchStartZoom * (dist / this.pinchStartDist));
+        }
+        return;
+      }
+
       const rect = this.canvas.getBoundingClientRect();
       const dx = ev.clientX - this.lastPointerX;
       const dy = ev.clientY - this.lastPointerY;
@@ -717,6 +863,17 @@ export class BouquetRenderer {
     });
 
     const endPointer = (ev: PointerEvent): void => {
+      this.activePointers.delete(ev.pointerId);
+
+      if (this.isPinching) {
+        if (this.activePointers.size < 2) {
+          this.isPinching = false;
+          // Prevent sudden orbit jump when one finger lifts first
+          this.activePointerId = null;
+        }
+        return;
+      }
+
       if (ev.pointerId !== this.activePointerId) return;
       this.activePointerId = null;
 
@@ -731,7 +888,7 @@ export class BouquetRenderer {
         }
         this.activeStroke = null;
       } else if (!this.pointerMoved && !this.dragTarget) {
-        // Gentle tap triggers interactive sparkle burst & touch melody
+        // Gentle tap triggers interactive sparkle burst, touch melody & optional sheet dismissal
         const rect = this.canvas.getBoundingClientRect();
         const lx = ev.clientX - rect.left;
         const ly = ev.clientY - rect.top;
@@ -740,6 +897,7 @@ export class BouquetRenderer {
           clamp(lx / Math.max(1, rect.width), 0, 1),
           clamp(ly / Math.max(1, rect.height), 0, 1),
         );
+        this.callbacks.onCanvasTapEmpty?.();
       }
 
       this.dragTarget = null;
@@ -754,7 +912,8 @@ export class BouquetRenderer {
       (ev) => {
         if (this.mode === 'draw') return;
         ev.preventDefault();
-        this.camera.targetZoom = clamp(this.camera.targetZoom - ev.deltaY * 0.0008, 0.74, 1.48);
+        const factor = Math.exp(-ev.deltaY * 0.0012);
+        this.setTargetZoom(this.camera.targetZoom * factor);
       },
       { passive: false },
     );

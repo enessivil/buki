@@ -65,9 +65,25 @@ export interface StemPlacement {
   phase: number;
 }
 
+export interface FlowerHeadAura {
+  x: number;
+  y: number;
+  z: number;
+  anchorX: number;
+  anchorY: number;
+  anchorZ: number;
+  color: ColorKey;
+  radius: number;
+  growthStart: number;
+  growthEnd: number;
+  sway: number;
+  phase: number;
+}
+
 export interface BouquetSceneGeometry {
   points: BotanicalPoint[];
   segments: BotanicalSegment[];
+  flowerHeads: FlowerHeadAura[];
   tiePoint: Vec3;
   ribbonTagAnchor: Vec3;
   stemCount: number;

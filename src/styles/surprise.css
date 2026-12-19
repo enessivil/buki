@@ -6,8 +6,9 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: max(16px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
-    max(16px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  padding: max(14px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  gap: 10px;
 }
 
 .surprise-topbar {
@@ -25,8 +26,17 @@
 .surprise-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   flex-wrap: wrap;
+}
+
+.surprise-middle {
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  pointer-events: none;
+  min-height: 0;
 }
 
 .surprise-bottom {
@@ -44,9 +54,10 @@
 .note-card {
   width: min(460px, 100%);
   border-radius: var(--radius-lg);
-  padding: 18px 20px;
+  padding: 16px 18px;
   display: flex;
   flex-direction: column;
+  background: var(--sheet-bg);
 }
 
 .note-body-wrap {
@@ -70,7 +81,7 @@
 .note-body {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(19px, 3vw, 24px);
+  font-size: clamp(18px, 2.8vw, 23px);
   font-weight: 600;
   line-height: 1.42;
   white-space: pre-wrap;
@@ -84,7 +95,7 @@
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
-  padding-top: 4px;
+  padding-top: 8px;
 }
 
 .note-sender {
@@ -98,10 +109,11 @@
   color: var(--text-muted);
   border-top: 1px solid var(--border-subtle);
   padding-top: 8px;
+  margin-top: 8px;
 }
 
 .music-card {
-  margin-top: 4px;
+  margin-top: 8px;
   padding: 10px 12px;
   border-radius: var(--radius-sm);
   background: var(--surface-chip);
@@ -159,7 +171,7 @@
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: radial-gradient(circle at 50% 42%, rgba(28, 22, 42, 0.94), rgba(7, 9, 16, 0.99));
+  background: radial-gradient(circle at 50% 42%, rgba(34, 42, 72, 0.94), rgba(12, 17, 34, 0.99));
   backdrop-filter: blur(22px);
   -webkit-backdrop-filter: blur(22px);
   transition:
@@ -259,6 +271,7 @@
   overflow-y: auto;
   border-radius: var(--radius-lg);
   padding: 16px;
+  background: var(--sheet-bg);
   transform-origin: top right;
   opacity: 0;
   transform: scale(0.95) translateY(-6px);
@@ -322,7 +335,7 @@
 
 @media (max-width: 720px) {
   .surprise-shell {
-    padding: max(10px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)) 12px;
+    padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom)) 10px;
   }
 
   .surprise-bottom-right {

@@ -168,7 +168,7 @@ export function initLiquidSpecularTracking(): void {
     'pointermove',
     (ev) => {
       const target = (ev.target as HTMLElement | null)?.closest<HTMLElement>(
-        '.btn, .option-pill, .flower-pill',
+        '.btn, .option-pill, .flower-pill, .island-tab, .zoom-btn',
       );
       if (!target) return;
       const rect = target.getBoundingClientRect();
@@ -241,6 +241,11 @@ export const ICONS = {
   shield: ['M12 2l7 4v6c0 5-3.4 9.2-7 10-3.6-.8-7-5-7-10V6l7-4Z'],
   chevronDown: ['M6 9l6 6 6-6'],
   chevronUp: ['M18 15l-6-6-6 6'],
+  plus: ['M12 5v14', 'M5 12h14'],
+  minus: ['M5 12h14'],
+  note: ['M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5Z', 'M8 9h8', 'M8 13h6'],
+  atmosphere: ['M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z', 'M19 3v4', 'M17 5h4'],
+  close: ['M18 6L6 18', 'M6 6l12 12'],
 } as const;
 
 let toastTimer: number | null = null;

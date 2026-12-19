@@ -1,5 +1,5 @@
 import type { DialogueOutput } from '../dialogue/engine';
-import type { FloristTone } from '../shared/types';
+import type { FloristTone, ThemeId } from '../shared/types';
 import { el } from './dom';
 import { PixelFloristCanvas, type FloristMood } from './pixelFlorist';
 
@@ -12,11 +12,26 @@ export class DialogueBubble {
 
   private fullText = '';
   private timerId: number | null = null;
+  private compact = false;
   private readonly reducedMotion: boolean;
 
-  constructor(initial: DialogueOutput, initialTone: FloristTone = 'sokak', onPoke?: () => void) {
+  constructor(
+    initial: DialogueOutput,
+    initialTone: FloristTone = 'sokak',
+    onPoke?: () => void,
+    initialTheme: ThemeId = 'night',
+  ) {
     this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    this.florist = new PixelFloristCanvas(initialTone, onPoke);
+    this.florist = new PixelFloristCanvas(
+      initialTone,
+      () => {
+        if (this.compact) {
+          this.setCompact(false);
+        }
+        onPoke?.();
+      },
+      initialTheme,
+    );
     this.nameEl = el('span', { className: 'dialogue-name', text: initial.personaName });
     this.tagEl = el('span', { className: 'dialogue-tag', text: initial.personaBadge });
     this.textEl = el('p', { className: 'dialogue-text' });
@@ -40,7 +55,13 @@ export class DialogueBubble {
       {
         className: 'dialogue-card glass-panel',
         ariaLabel: 'Çiçekçi konuşması',
-        onClick: () => this.finishImmediately(),
+        onClick: () => {
+          if (this.compact) {
+            this.setCompact(false);
+          } else {
+            this.finishImmediately();
+          }
+        },
       },
       [avatarFrame, body],
     );
@@ -50,6 +71,15 @@ export class DialogueBubble {
 
   public setTone(tone: FloristTone): void {
     this.florist.setTone(tone);
+  }
+
+  public setTheme(theme: ThemeId): void {
+    this.florist.setTheme(theme);
+  }
+
+  public setCompact(compact: boolean): void {
+    this.compact = compact;
+    this.element.classList.toggle('is-compact', compact);
   }
 
   public say(output: DialogueOutput, postMood: FloristMood = 'idle'): void {

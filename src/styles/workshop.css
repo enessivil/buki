@@ -1,4 +1,4 @@
-/* Open Full-Canvas Atelier Stage + Floating Bottom Glass Dock */
+/* Ferah Galeri + Floating Liquid Glass Dynamic Island Stage */
 .workshop-shell {
   position: fixed;
   inset: 0;
@@ -6,19 +6,18 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: max(16px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
-    max(14px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  padding: max(14px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
   gap: 10px;
   z-index: 10;
 }
 
-/* Quiet Floating Header (no boxy container around brand) */
+/* Quiet Floating Header (unboxed multicolor Buki wordmark + calm controls) */
 .workshop-topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .workshop-topbar > * {
@@ -29,28 +28,30 @@
   display: inline-flex;
   align-items: baseline;
   gap: 12px;
+  min-width: 0;
 }
 
 .brand-title {
   font-family: var(--font-display);
-  font-size: clamp(28px, 3.2vw, 36px);
+  font-size: clamp(28px, 3.2vw, 38px);
   font-weight: 800;
   letter-spacing: 0.01em;
   line-height: 1;
-  text-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+  text-shadow: 0 6px 24px rgba(0, 0, 0, 0.24);
 }
 
 .eco-whisper {
   font-size: 13px;
   font-weight: 500;
   color: var(--text-secondary);
+  white-space: nowrap;
 }
 
 .topbar-right {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-shrink: 0;
 }
 
 .tone-switch {
@@ -61,86 +62,92 @@
 }
 
 .tone-btn {
-  padding: 6px 13px;
+  padding: 6px 12px;
+  min-height: 32px;
   border-radius: var(--radius-pill);
   font-family: var(--font-display);
   font-size: 13.5px;
   font-weight: 600;
   color: var(--text-secondary);
-  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  transition: background 180ms ease, color 180ms ease, box-shadow 180ms ease;
 }
 
 .tone-btn.is-active {
   background: var(--glass-pill-primary);
   color: var(--text-primary);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.72), 0 4px 12px rgba(0, 0, 0, 0.2);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.78), 0 4px 12px rgba(0, 0, 0, 0.18);
 }
 
-/* Middle open canvas zone — holds only optional drawing bar */
+/* Middle Gallery Stage: Cozy Pixel Florist (top-left) + Quiet Zoom Pill (top-right / mid-right) + Draw Bar */
 .stage-middle {
   flex: 1;
+  position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  align-items: center;
+  justify-content: space-between;
   pointer-events: none;
   min-height: 0;
 }
 
-.draw-floating-bar {
-  pointer-events: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 12px;
-  border-radius: var(--radius-pill);
-  flex-wrap: wrap;
-  margin-bottom: 8px;
-  animation: modalReveal 0.26s var(--ease-spring);
-}
-
-/* Bottom Constellation: Storybook Pixel Florist (left) + Floating Atelier Dock (center/right) */
-.atelier-bottom {
+.stage-corners {
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
+  gap: 10px;
+  width: 100%;
   pointer-events: none;
-  animation: stageEntrance 420ms var(--ease-out) both;
 }
 
-.atelier-bottom > * {
+.stage-corners > * {
   pointer-events: auto;
 }
 
-/* Illustrated Storybook Pixel-Art Florist Kiosk */
+/* Cozy Theme-Harmonized Animated Pixel-Art Florist Companion */
 .dialogue-card {
-  width: min(350px, 34vw);
-  border-radius: var(--radius-lg);
-  padding: 11px 15px 11px 11px;
+  max-width: min(330px, 42vw);
+  border-radius: 22px;
+  padding: 8px 14px 8px 8px;
   display: flex;
-  gap: 12px;
+  gap: 11px;
   align-items: center;
   flex-shrink: 0;
+  transition:
+    padding 200ms var(--ease-out),
+    max-width 220ms var(--ease-out),
+    border-radius 200ms var(--ease-out);
+}
+
+.dialogue-card.is-compact {
+  padding: 5px;
+  border-radius: 18px;
+  gap: 0;
+}
+
+.dialogue-card.is-compact .dialogue-body {
+  display: none;
 }
 
 .pixel-florist-frame {
-  width: 72px;
-  height: 72px;
-  border-radius: 18px;
+  width: 58px;
+  height: 58px;
+  border-radius: 15px;
   overflow: hidden;
   flex-shrink: 0;
-  border: 2px solid rgba(255, 255, 255, 0.45);
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.55),
-    0 8px 20px rgba(0, 0, 0, 0.32);
-  background: #131724;
+    inset 0 1px 1px rgba(255, 255, 255, 0.6),
+    0 6px 16px rgba(0, 0, 0, 0.22);
   cursor: pointer;
   transition: transform var(--dur-press) var(--ease-out);
 }
 
+[data-theme='paper'] .pixel-florist-frame {
+  border-color: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 6px 16px rgba(86, 66, 38, 0.14);
+}
+
 .pixel-florist-frame:active {
-  transform: scale(0.96);
+  transform: scale(0.95);
 }
 
 .pixel-florist-canvas {
@@ -159,133 +166,288 @@
 .dialogue-meta {
   display: flex;
   align-items: baseline;
-  gap: 8px;
-  margin-bottom: 3px;
+  gap: 7px;
+  margin-bottom: 2px;
 }
 
 .dialogue-name {
   font-family: var(--font-display);
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 700;
   color: var(--text-primary);
 }
 
 .dialogue-tag {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--playful-2);
 }
 
 .dialogue-text {
   margin: 0;
-  font-size: 13px;
-  line-height: 1.48;
+  font-size: 12.5px;
+  line-height: 1.42;
   color: var(--text-secondary);
 }
 
-/* Floating Atelier Dock */
-.atelier-dock {
-  flex: 1;
-  max-width: 780px;
-  border-radius: var(--radius-lg);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.dock-tray-collapse {
-  display: grid;
-  grid-template-rows: 1fr;
-  opacity: 1;
-  transition:
-    grid-template-rows var(--dur-drawer) var(--ease-drawer),
-    opacity 200ms var(--ease-out);
-}
-
-.atelier-dock.is-collapsed .dock-tray-collapse {
-  grid-template-rows: 0fr;
-  opacity: 0;
+.draw-bar-anchor {
+  align-self: center;
   pointer-events: none;
 }
 
-.dock-tray-inner {
-  overflow: hidden;
-  min-height: 0;
-}
-
-.dock-toggle-chevron {
+.draw-floating-bar {
+  pointer-events: auto;
   display: inline-flex;
   align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: var(--radius-pill);
+  flex-wrap: wrap;
   justify-content: center;
-  transition: transform 220ms var(--ease-out);
+  margin-bottom: 8px;
+  animation: modalReveal 240ms var(--ease-out);
 }
 
-.atelier-dock.is-collapsed .dock-toggle-chevron {
-  transform: rotate(180deg);
-}
-
-.dock-tray {
-  padding: 12px 15px 11px;
-  max-height: 268px;
-  overflow-y: auto;
+/* Bottom Centered Dynamic Island + Floating Liquid Glass Sheet */
+.island-dock {
+  position: relative;
+  align-self: center;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  scrollbar-width: thin;
-  -webkit-overflow-scrolling: touch;
-  border-bottom: 1px solid var(--border-subtle);
+  align-items: center;
+  width: min(640px, 100%);
+  pointer-events: none;
+  animation: stageEntrance 400ms var(--ease-out) both;
 }
 
-.dock-tray.is-tab-entering {
-  animation: traySwap 150ms var(--ease-out) both;
+/* Floating Focused Popover Sheet directly above the Dynamic Island (Closed by default!) */
+.island-sheet {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  width: min(640px, calc(100vw - 24px));
+  max-height: min(44vh, 360px);
+  max-height: min(44dvh, 360px);
+  border-radius: var(--radius-lg);
+  background: var(--sheet-bg);
+  backdrop-filter: blur(34px) saturate(185%);
+  -webkit-backdrop-filter: blur(34px) saturate(185%);
+  border: 1px solid var(--island-border);
+  box-shadow: var(--island-shadow);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transform-origin: bottom center;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(12px) scale(0.96);
+  transition:
+    opacity var(--dur-sheet) var(--ease-out),
+    transform var(--dur-sheet) var(--ease-out),
+    visibility var(--dur-sheet) linear;
 }
 
-.dock-rail {
-  padding: 9px 12px;
+.island-sheet.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+
+.sheet-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  flex-wrap: wrap;
+  padding: 11px 14px 9px;
+  border-bottom: 1px solid var(--border-subtle);
+  flex-shrink: 0;
 }
 
-.dock-tabs {
+.sheet-title-group {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 10px;
+  min-width: 0;
   flex-wrap: wrap;
 }
 
-.dock-tab {
-  padding: 7px 12px;
+.sheet-title {
+  font-family: var(--font-display);
+  font-size: 16.5px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.sheet-subtabs {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-chip);
+  border: 1px solid var(--border-subtle);
+  gap: 2px;
+}
+
+.sheet-subtab {
+  padding: 5px 11px;
   border-radius: var(--radius-pill);
   font-family: var(--font-display);
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--text-secondary);
-  transition: background 0.2s ease, color 0.2s ease;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.sheet-subtab.is-active {
+  background: var(--glass-pill-primary);
+  color: var(--text-primary);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.72), 0 3px 8px rgba(0, 0, 0, 0.14);
+}
+
+.sheet-close-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  background: var(--surface-chip);
+  border: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+  transition:
+    background 160ms ease,
+    color 160ms ease,
+    transform var(--dur-press) var(--ease-out);
+}
+
+.sheet-close-btn:active {
+  transform: scale(0.92);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .dock-tab:hover {
+  .sheet-close-btn:hover {
+    background: var(--surface-chip-hover);
+    color: var(--text-primary);
+  }
+}
+
+.sheet-body {
+  padding: 12px 14px 14px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+  -webkit-overflow-scrolling: touch;
+}
+
+.sheet-body::-webkit-scrollbar {
+  width: 5px;
+}
+
+.sheet-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sheet-body::-webkit-scrollbar-thumb {
+  background: var(--border-subtle);
+  border-radius: 999px;
+}
+
+.sheet-body.is-swapping {
+  animation: traySwap 150ms var(--ease-out) both;
+}
+
+/* Single-Row Floating Liquid Glass Dynamic Island Capsule */
+.island-bar {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 6px 6px 8px;
+  border-radius: var(--radius-pill);
+  max-width: 100%;
+}
+
+.island-tab {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 13px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  transition:
+    background 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease,
+    transform var(--dur-press) var(--ease-out);
+}
+
+.island-tab:active {
+  transform: scale(0.96);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .island-tab:hover {
     background: var(--surface-chip);
     color: var(--text-primary);
   }
 }
 
-.dock-tab.is-active {
+.island-tab.is-active {
   background: var(--glass-pill-primary);
   color: var(--text-primary);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.65), 0 4px 12px rgba(0, 0, 0, 0.18);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.8),
+    0 4px 14px rgba(0, 0, 0, 0.2);
 }
 
-.dock-actions {
+.island-badge {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--accent-soft);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
 }
 
-/* Clean open botanical controls inside tray (zero SaaS boxed grid!) */
+.island-divider {
+  width: 1px;
+  height: 24px;
+  background: var(--border-subtle);
+  margin: 0 3px;
+  flex-shrink: 0;
+}
+
+.island-wrap-cta {
+  min-height: 44px;
+}
+
+.cta-label-short {
+  display: none;
+}
+
+/* Clean open botanical controls inside floating sheet */
 .tray-row {
   display: flex;
   align-items: center;
@@ -314,11 +476,11 @@
 }
 
 .swatch-btn {
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   border: 2px solid transparent;
-  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.4), 0 2px 6px rgba(0, 0, 0, 0.2);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.45), 0 2px 6px rgba(0, 0, 0, 0.22);
   transition: transform var(--dur-press) var(--ease-out), border-color 160ms ease;
 }
 
@@ -328,7 +490,7 @@
 
 .swatch-btn.is-active {
   border-color: var(--text-primary);
-  transform: scale(1.18);
+  transform: scale(1.16);
 }
 
 .flower-strip {
@@ -343,6 +505,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  min-height: 36px;
   padding: 7px 13px;
   border-radius: var(--radius-pill);
   font-family: var(--font-display);
@@ -390,7 +553,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
+  padding: 5px 10px;
   border-radius: var(--radius-pill);
   font-size: 12px;
   font-weight: 600;
@@ -410,10 +573,10 @@
 }
 
 .stem-remove {
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1;
-  opacity: 0.65;
-  padding: 0 2px;
+  opacity: 0.7;
+  padding: 0 3px;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -439,6 +602,7 @@
 .option-pill {
   position: relative;
   overflow: hidden;
+  min-height: 36px;
   padding: 7px 14px;
   border-radius: var(--radius-pill);
   font-family: var(--font-display);
@@ -462,8 +626,8 @@
 
 .option-pill.is-active {
   background: var(--glass-pill-primary);
-  border-color: rgba(255, 255, 255, 0.56);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.72), 0 4px 12px rgba(0, 0, 0, 0.18);
+  border-color: rgba(255, 255, 255, 0.62);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.78), 0 4px 12px rgba(0, 0, 0, 0.18);
 }
 
 [data-theme='paper'] .option-pill.is-active {
@@ -497,7 +661,7 @@
   border: 1px solid var(--border-subtle);
   background: var(--surface-chip);
   padding: 9px 12px;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--text-primary);
 }
 
@@ -535,7 +699,7 @@
 
 .inline-row > .text-input {
   flex: 1;
-  min-width: 160px;
+  min-width: 150px;
 }
 
 @keyframes chipPop {
@@ -560,10 +724,11 @@
   }
 }
 
-/* Tablet & Mobile Responsive */
-@media (max-width: 960px) {
+/* Tablet & Compact Laptop */
+@media (max-width: 820px) {
   .workshop-shell {
-    padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom)) 10px;
+    padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+      max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
     gap: 8px;
   }
 
@@ -571,60 +736,29 @@
     display: none;
   }
 
-  .atelier-bottom {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-  }
-
   .dialogue-card {
-    width: 100%;
-    padding: 8px 12px 8px 8px;
-    gap: 10px;
+    max-width: min(260px, 60vw);
+    padding: 6px 11px 6px 6px;
+    gap: 9px;
   }
 
   .pixel-florist-frame {
-    width: 54px;
-    height: 54px;
-    border-radius: 14px;
+    width: 48px;
+    height: 48px;
+    border-radius: 13px;
   }
 
   .dialogue-text {
-    font-size: 12.5px;
-  }
-
-  .atelier-dock {
-    max-width: 100%;
-  }
-
-  .dock-tray {
-    max-height: 30vh;
-    max-height: 30dvh;
-    padding: 11px 12px;
-  }
-
-  .dock-rail {
-    padding: 8px 10px;
-    gap: 8px;
-  }
-
-  .dock-tabs {
-    width: 100%;
-    justify-content: space-between;
-  }
-
-  .dock-tab {
-    padding: 6px 8px;
     font-size: 12px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
 
-  .dock-actions {
-    width: 100%;
-    justify-content: flex-end;
-  }
-
-  .dock-actions .btn-primary {
-    flex: 1;
+  .island-sheet {
+    max-height: min(46vh, 340px);
+    max-height: min(46dvh, 340px);
   }
 
   .note-grid {
@@ -632,18 +766,98 @@
   }
 }
 
-@media (max-width: 440px) {
+/* Mobile Phones (360px - 560px): Ultra-Clean Single-Row Dynamic Island with 44px Tap Targets */
+@media (max-width: 560px) {
+  .workshop-shell {
+    padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom)) 10px;
+  }
+
   .brand-title {
-    font-size: 24px;
+    font-size: 26px;
+  }
+
+  .topbar-label {
+    display: none;
+  }
+
+  .topbar-icon-btn {
+    padding: 0;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
   }
 
   .tone-btn {
-    padding: 5px 9px;
-    font-size: 12px;
+    padding: 5px 10px;
+    font-size: 12.5px;
+  }
+
+  .dialogue-card {
+    max-width: calc(100vw - 80px);
+  }
+
+  .dialogue-tag {
+    display: none;
+  }
+
+  .island-bar {
+    width: 100%;
+    justify-content: space-between;
+    padding: 5px 5px 5px 6px;
+    gap: 2px;
+  }
+
+  .island-tab {
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px 7px;
+    min-width: 48px;
+    min-height: 46px;
+    font-size: 10.5px;
+    line-height: 1.05;
+  }
+
+  .island-badge {
+    position: absolute;
+    top: 2px;
+    right: 3px;
+    min-width: 16px;
+    height: 16px;
+    font-size: 9.5px;
+    padding: 0 3px;
+  }
+
+  .island-divider {
+    display: none;
+  }
+
+  .island-wrap-cta {
+    min-height: 44px;
+    padding: 6px 12px 6px 6px !important;
+    font-size: 13px;
+    gap: 6px;
+  }
+
+  .island-wrap-cta .liquid-orb {
+    width: 26px;
+    height: 26px;
+  }
+
+  .cta-label-full {
+    display: none;
+  }
+
+  .cta-label-short {
+    display: inline;
+  }
+
+  .island-sheet {
+    width: calc(100vw - 20px);
+    max-height: min(48dvh, 360px);
   }
 
   .flower-pill {
-    padding: 6px 10px;
+    padding: 7px 11px;
     font-size: 13px;
   }
 
@@ -653,26 +867,30 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .atelier-bottom,
+  .island-dock,
   .draw-floating-bar,
   .stem-chip.is-new {
     animation: fadeIn 180ms ease both;
   }
 
+  .island-tab,
   .flower-pill,
   .option-pill,
   .swatch-btn,
-  .pixel-florist-frame {
+  .pixel-florist-frame,
+  .sheet-close-btn {
     transition: background 150ms ease, color 150ms ease, border-color 150ms ease, opacity 150ms ease;
   }
 
+  .island-tab:active,
   .flower-pill:active,
   .option-pill:active,
-  .pixel-florist-frame:active {
+  .pixel-florist-frame:active,
+  .sheet-close-btn:active {
     transform: none;
   }
 
-  .dock-tray.is-tab-entering {
+  .sheet-body.is-swapping {
     animation: fadeIn 150ms ease;
   }
 }

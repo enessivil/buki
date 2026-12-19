@@ -24,11 +24,13 @@ export function drawPointLineStrokes(
   revealProgress: number,
   windX: number,
   activeStroke: DrawingStroke | null,
+  zoom = 1,
 ): void {
   const minDim = Math.min(width, height);
   const cx = width * 0.5;
   const cy = height * getBouquetVerticalAnchor(width, height);
   const theme = THEME_MAP[themeId];
+  const scaleHalf = minDim * 0.5 * zoom;
 
   const allStrokes: Array<{ stroke: DrawingStroke; progress: number }> = [];
   const totalCount = strokes.length;
@@ -65,8 +67,8 @@ export function drawPointLineStrokes(
     const swayOffset = Math.sin(time * 1.4 + sIdx) * 2.4 + windX * 9;
 
     const toScreen = (pt: [number, number]): [number, number] => [
-      cx + pt[0] * minDim * 0.5 + swayOffset,
-      cy + pt[1] * minDim * 0.5 + Math.cos(time * 1.1 + sIdx) * 1.6,
+      cx + pt[0] * scaleHalf + swayOffset,
+      cy + pt[1] * scaleHalf + Math.cos(time * 1.1 + sIdx) * 1.6,
     ];
 
     // Soft outer glow pass
@@ -131,6 +133,7 @@ export function drawPointLineCharms(
   time: number,
   revealProgress: number,
   windX: number,
+  zoom = 1,
 ): void {
   if (charms.length === 0 || revealProgress <= 0.01) return;
 
@@ -138,6 +141,7 @@ export function drawPointLineCharms(
   const cx = width * 0.5;
   const cy = height * getBouquetVerticalAnchor(width, height);
   const theme = THEME_MAP[themeId];
+  const scaleHalf = minDim * 0.5 * zoom;
 
   ctx.save();
   if (!theme.isLight) {
@@ -151,9 +155,9 @@ export function drawPointLineCharms(
     const palette = resolveColor(charm.color, themeId);
     const bobY = Math.sin(time * 1.8 + idx * 1.4) * 5;
     const bobX = Math.cos(time * 1.2 + idx * 1.9) * 3 + windX * 12;
-    const px = cx + charm.x * minDim * 0.5 + bobX;
-    const py = cy + charm.y * minDim * 0.5 + bobY;
-    const radius = minDim * 0.048 * charm.scale * p;
+    const px = cx + charm.x * scaleHalf + bobX;
+    const py = cy + charm.y * scaleHalf + bobY;
+    const radius = minDim * 0.048 * charm.scale * p * clamp(zoom, 0.72, 1.65);
 
     const pts = buildCharmPoints(charm.kind, radius, time + idx * 1.7);
     if (pts.length < 2) return;
@@ -287,6 +291,7 @@ export function drawFloatingLabels(
   time: number,
   revealProgress: number,
   windX: number,
+  zoom = 1,
 ): void {
   if (labels.length === 0 || revealProgress <= 0.01) return;
 
@@ -294,6 +299,7 @@ export function drawFloatingLabels(
   const cx = width * 0.5;
   const cy = height * getBouquetVerticalAnchor(width, height);
   const theme = THEME_MAP[themeId];
+  const scaleHalf = minDim * 0.5 * zoom;
 
   ctx.save();
   ctx.textAlign = 'center';
@@ -304,9 +310,9 @@ export function drawFloatingLabels(
     if (p <= 0.01) return;
 
     const palette = resolveColor(label.color, themeId);
-    const px = cx + label.x * minDim * 0.5 + windX * 8;
-    const py = cy + label.y * minDim * 0.5 + Math.sin(time * 1.3 + idx * 2) * 3;
-    const fontSize = clamp(minDim * 0.05, 18, 36);
+    const px = cx + label.x * scaleHalf + windX * 8;
+    const py = cy + label.y * scaleHalf + Math.sin(time * 1.3 + idx * 2) * 3;
+    const fontSize = clamp(minDim * 0.05 * clamp(zoom, 0.75, 1.55), 16, 44);
 
     if (label.font === 'handwriting') {
       ctx.font = `600 ${Math.round(fontSize * 1.24)}px "Caveat", cursive`;

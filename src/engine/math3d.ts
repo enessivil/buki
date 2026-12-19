@@ -129,29 +129,33 @@ export function toWorld(local: Vec3, origin: Vec3, basis: Basis3, uniformScale =
   };
 }
 
+export const MIN_CAMERA_ZOOM = 0.6;
+export const MAX_CAMERA_ZOOM = 2.2;
+export const DEFAULT_CAMERA_ZOOM = 1.0;
+
 export function createCamera(): Camera3D {
   return {
     yaw: 0.14,
-    pitch: -0.1,
+    pitch: -0.09,
     targetYaw: 0.14,
-    targetPitch: -0.1,
-    zoom: 0.94,
-    targetZoom: 0.94,
-    distance: 4.65,
-    fov: 1.05,
-    centerY: -0.1,
+    targetPitch: -0.09,
+    zoom: DEFAULT_CAMERA_ZOOM,
+    targetZoom: DEFAULT_CAMERA_ZOOM,
+    distance: 3.45,
+    fov: 1.08,
+    centerY: -0.06,
   };
 }
 
 export function updateCamera(cam: Camera3D, dt: number): void {
-  const factor = 1 - Math.exp(-dt * 8.5);
+  const factor = 1 - Math.exp(-dt * 9.0);
   cam.yaw += (cam.targetYaw - cam.yaw) * factor;
   cam.pitch += (cam.targetPitch - cam.pitch) * factor;
   cam.zoom += (cam.targetZoom - cam.zoom) * factor;
 }
 
 export function getBouquetVerticalAnchor(width: number, height: number): number {
-  return height > width ? 0.29 : 0.36;
+  return height > width ? 0.45 : 0.48;
 }
 
 export function projectVec3(
