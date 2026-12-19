@@ -12,6 +12,7 @@ import {
   createCamera,
   easeOutBack,
   easeOutCubic,
+  getBouquetVerticalAnchor,
   lerp,
   projectVec3,
   simplifyPolyline,
@@ -82,6 +83,7 @@ export class BouquetRenderer {
 
   private resizeObserver: ResizeObserver;
   private readonly boundVisibility: () => void;
+  private readonly boundResize: () => void;
 
   constructor(canvas: HTMLCanvasElement, initialConfig: BouquetConfig, callbacks: RendererCallbacks = {}) {
     this.canvas = canvas;
@@ -106,7 +108,9 @@ export class BouquetRenderer {
         this.lastTimestamp = performance.now();
       }
     };
+    this.boundResize = () => this.resize();
     document.addEventListener('visibilitychange', this.boundVisibility);
+    window.addEventListener('resize', this.boundResize);
 
     this.bindPointerEvents();
     this.start();
@@ -182,6 +186,7 @@ export class BouquetRenderer {
     cancelAnimationFrame(this.rafId);
     this.resizeObserver.disconnect();
     document.removeEventListener('visibilitychange', this.boundVisibility);
+    window.removeEventListener('resize', this.boundResize);
   }
 
   /**
@@ -602,8 +607,9 @@ export class BouquetRenderer {
   private screenToNorm(clientX: number, clientY: number): [number, number] {
     const rect = this.canvas.getBoundingClientRect();
     const minDim = Math.min(rect.width, rect.height) || 1;
-    const nx = ((clientX - rect.left) - rect.width * 0.5) / (minDim * 0.5);
-    const ny = ((clientY - rect.top) - rect.height * 0.5) / (minDim * 0.5);
+    const anchorY = rect.height * getBouquetVerticalAnchor(rect.width, rect.height);
+    const nx = (clientX - rect.left - rect.width * 0.5) / (minDim * 0.5);
+    const ny = (clientY - rect.top - anchorY) / (minDim * 0.5);
     return [clamp(nx, -1.15, 1.15), clamp(ny, -1.15, 1.15)];
   }
 

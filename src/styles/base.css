@@ -136,9 +136,13 @@ textarea:focus-visible {
 .btn-primary {
   background: var(--glass-pill-primary);
   color: var(--accent-text);
+  padding: 9px 18px;
+  border-color: rgba(255, 255, 255, 0.62);
+}
+
+.btn-primary:has(.liquid-orb) {
   padding-left: 7px;
   padding-right: 18px;
-  border-color: rgba(255, 255, 255, 0.62);
 }
 
 .btn-ghost {
@@ -147,6 +151,12 @@ textarea:focus-visible {
   box-shadow: none;
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
+}
+
+[data-theme='paper'] .btn-ghost {
+  background: rgba(64, 52, 34, 0.1);
+  border-color: rgba(64, 52, 34, 0.24);
+  color: var(--text-primary);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -172,6 +182,10 @@ textarea:focus-visible {
 }
 
 .btn-sm.btn-primary {
+  padding: 6px 14px;
+}
+
+.btn-sm.btn-primary:has(.liquid-orb) {
   padding-left: 5px;
   padding-right: 13px;
 }
@@ -258,7 +272,7 @@ textarea:focus-visible {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: 64px 16px 16px;
   animation: fadeIn var(--dur-fast) var(--ease-out);
 }
 
@@ -271,15 +285,33 @@ textarea:focus-visible {
 
 .modal-card {
   width: min(500px, 100%);
-  max-height: 88vh;
-  max-height: 88dvh;
-  overflow-y: auto;
+  max-height: 82vh;
+  max-height: 82dvh;
+  overflow: hidden;
   border-radius: var(--radius-lg);
-  padding: 24px;
+  padding: 22px 24px;
   background: var(--surface-elevated);
   border: 1px solid var(--border-strong);
   box-shadow: var(--shadow-float), inset 0 1px 0 rgba(255, 255, 255, 0.24);
   animation: modalReveal 240ms var(--ease-out);
+}
+
+.modal-scroll-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 4px;
+  scrollbar-width: thin;
+}
+
+.modal-footer {
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+  justify-content: flex-end;
 }
 
 .modal-backdrop.is-closing .modal-card {

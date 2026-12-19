@@ -6,7 +6,7 @@ import './styles/surprise.css';
 import type { BouquetPayload } from './shared/types';
 import { fetchBouquetById, sendBouquetLove } from './storage/apiClient';
 import { decodeBouquetPayload } from './storage/urlCodec';
-import { createSvgIcon, el, ICONS, initLiquidSpecularTracking } from './ui/dom';
+import { createLiquidOrb, createSvgIcon, el, ICONS, initLiquidSpecularTracking } from './ui/dom';
 import { parseCurrentRoute } from './ui/router';
 import { SurpriseView } from './ui/surpriseView';
 import { WorkshopView } from './ui/workshopView';
@@ -66,7 +66,7 @@ function mountStatusScreen(title: string, description: string, showRetryHome: bo
               mountWorkshop();
             },
           },
-          ['Yeni Buket Hazırla'],
+          [createLiquidOrb(undefined, 15), 'Yeni Buket Hazırla'],
         )
       : null,
   ]);

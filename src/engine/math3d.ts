@@ -150,6 +150,10 @@ export function updateCamera(cam: Camera3D, dt: number): void {
   cam.zoom += (cam.targetZoom - cam.zoom) * factor;
 }
 
+export function getBouquetVerticalAnchor(width: number, height: number): number {
+  return height > width ? 0.29 : 0.36;
+}
+
 export function projectVec3(
   p: Vec3,
   cam: Camera3D,
@@ -179,7 +183,7 @@ export function projectVec3(
   const focal = minDim * cam.fov;
   const invZ = focal / camZ;
 
-  const verticalAnchor = height > width ? 0.29 : 0.36;
+  const verticalAnchor = getBouquetVerticalAnchor(width, height);
 
   return {
     sx: width * 0.5 + rx * invZ,

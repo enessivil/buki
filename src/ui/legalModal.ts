@@ -2,7 +2,7 @@ import { buildColorfulText, createLiquidOrb, el, ICONS, showToast } from './dom'
 
 const STORAGE_KEYS = ['buki_workshop_draft_v1', 'buki_local_stats_v1'] as const;
 
-export function openLegalModal(): void {
+export function openLegalModal(onClearLocalData?: () => void): void {
   let closing = false;
   const onKeyDown = (ev: KeyboardEvent): void => {
     if (ev.key === 'Escape') close();
@@ -23,6 +23,7 @@ export function openLegalModal(): void {
       for (const key of STORAGE_KEYS) {
         localStorage.removeItem(key);
       }
+      onClearLocalData?.();
       showToast('Tarayıcıdaki tüm yerel Buki taslak ve sayaç verileri silindi.');
     } catch {
       showToast('Yerel veriler temizlenemedi.');
@@ -32,8 +33,7 @@ export function openLegalModal(): void {
   const heading = el('h2', { className: 'envelope-title' });
   heading.appendChild(buildColorfulText('Yasal, KVKK ve Gizlilik', 'words'));
 
-  const card = el('div', { className: 'modal-card' }, [
-    heading,
+  const scrollBody = el('div', { className: 'modal-scroll-body' }, [
     el('div', { className: 'legal-section' }, [
       el('h3', { text: '1. Gizlilik ve KVKK Aydınlatması (6698 Sayılı Kanun)' }),
       el('p', {
@@ -58,11 +58,16 @@ export function openLegalModal(): void {
         text: 'Telif, kişilik hakkı veya güvenlik açığı bildirimleri için açık kaynak depo üzerindeki güvenlik/bildirim kanalından doğrudan ulaşabilirsiniz.',
       }),
     ]),
-    el('div', { className: 'inline-row' }, [
+  ]);
+
+  const card = el('div', { className: 'modal-card' }, [
+    heading,
+    scrollBody,
+    el('div', { className: 'modal-footer inline-row' }, [
       el(
         'button',
         {
-          className: 'btn btn-sm',
+          className: 'btn btn-ghost btn-sm',
           type: 'button',
           onClick: clearLocalData,
         },
@@ -71,7 +76,7 @@ export function openLegalModal(): void {
       el(
         'a',
         {
-          className: 'btn btn-sm',
+          className: 'btn btn-ghost btn-sm',
           href: 'https://github.com/enessivil/buki/security',
           target: '_blank',
           rel: 'noopener noreferrer',

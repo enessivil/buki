@@ -1,6 +1,6 @@
 import { COLOR_MAP, THEME_MAP } from '../shared/constants';
 import type { BouquetCharm, BouquetLabel, ColorKey, DrawingStroke, ThemeId } from '../shared/types';
-import { clamp, smoothstep } from './math3d';
+import { clamp, getBouquetVerticalAnchor, smoothstep } from './math3d';
 
 function resolveColor(colorKey: ColorKey, themeId: ThemeId): { primary: string; highlight: string } {
   const entry = COLOR_MAP[colorKey];
@@ -27,7 +27,7 @@ export function drawPointLineStrokes(
 ): void {
   const minDim = Math.min(width, height);
   const cx = width * 0.5;
-  const cy = height * 0.5;
+  const cy = height * getBouquetVerticalAnchor(width, height);
   const theme = THEME_MAP[themeId];
 
   const allStrokes: Array<{ stroke: DrawingStroke; progress: number }> = [];
@@ -136,7 +136,7 @@ export function drawPointLineCharms(
 
   const minDim = Math.min(width, height);
   const cx = width * 0.5;
-  const cy = height * 0.5;
+  const cy = height * getBouquetVerticalAnchor(width, height);
   const theme = THEME_MAP[themeId];
 
   ctx.save();
@@ -292,7 +292,7 @@ export function drawFloatingLabels(
 
   const minDim = Math.min(width, height);
   const cx = width * 0.5;
-  const cy = height * 0.5;
+  const cy = height * getBouquetVerticalAnchor(width, height);
   const theme = THEME_MAP[themeId];
 
   ctx.save();

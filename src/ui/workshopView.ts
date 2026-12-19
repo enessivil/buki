@@ -173,7 +173,7 @@ export class WorkshopView {
             className: 'btn btn-ghost btn-sm',
             type: 'button',
             ariaLabel: 'Yasal bilgiler ve gizlilik',
-            onClick: () => openLegalModal(),
+            onClick: () => openLegalModal(() => this.resetToDefaultDraft()),
           },
           [createSvgIcon(ICONS.shield, 14), 'Yasal'],
         ),
@@ -410,13 +410,32 @@ export class WorkshopView {
   }
 
   private setMode(mode: InteractionMode): void {
+    const wasDrawing = this.interactionMode === 'draw';
     this.interactionMode = mode;
     this.renderer.setInteractionMode(mode);
     this.renderer.setBrush(this.selectedColor, this.brushSize);
+    if (mode === 'draw') {
+      this.setDockCollapsed(true);
+    } else if (wasDrawing) {
+      this.setDockCollapsed(false);
+    }
     this.renderDrawFloatingBar();
     if (this.activeTab === 'decorate') {
       this.renderActiveTab();
     }
+  }
+
+  private resetToDefaultDraft(): void {
+    this.config = createDefaultBouquetConfig();
+    this.note = '';
+    this.recipientName = '';
+    this.senderName = '';
+    this.lastAddedSpecies = undefined;
+    this.repeatSpeciesCount = 0;
+    this.ecoText.textContent = 'Hiç çiçek koparılmadı';
+    this.syncEngine(false);
+    this.renderer.replayGrowth(0.48);
+    this.renderActiveTab();
   }
 
   private renderDrawFloatingBar(): void {
@@ -612,7 +631,9 @@ export class WorkshopView {
                 seal: { ...recipe.config.seal },
                 seed: Math.floor(Math.random() * 9_000_000) + 1000,
               };
-              if (!this.note.trim()) {
+              const isDefaultOrRecipeNote =
+                !this.note.trim() || BOUQUET_RECIPES.some((r) => r.sampleNote === this.note);
+              if (isDefaultOrRecipeNote) {
                 this.note = recipe.sampleNote;
               }
               this.syncEngine();
@@ -702,7 +723,7 @@ export class WorkshopView {
             }
             const angle = this.config.charms.length * 1.9 + 0.4;
             const x = Math.round(Math.cos(angle) * 0.44 * 100) / 100;
-            const y = Math.round((-0.28 + Math.sin(angle) * 0.3) * 100) / 100;
+            const y = Math.round((-0.12 + Math.sin(angle) * 0.24) * 100) / 100;
             this.config = {
               ...this.config,
               charms: [
@@ -739,7 +760,7 @@ export class WorkshopView {
         showToast(`En fazla ${LIMITS.MAX_LABELS} yazı etiketi ekleyebilirsin.`);
         return;
       }
-      const offsetY = -0.58 + this.config.labels.length * 0.16;
+      const offsetY = -0.52 + this.config.labels.length * 0.16;
       this.config = {
         ...this.config,
         labels: [
@@ -1098,7 +1119,11 @@ export class WorkshopView {
       placeholder: 'Baş harf (örn: ED)',
       maxLength: LIMITS.MAX_MONOGRAM_LENGTH,
       onInput: (ev) => {
-        const clean = sanitizeMonogram((ev.target as HTMLInputElement).value);
+        const inputEl = ev.target as HTMLInputElement;
+        const clean = sanitizeMonogram(inputEl.value);
+        if (inputEl.value !== clean) {
+          inputEl.value = clean;
+        }
         this.config = {
           ...this.config,
           seal: { style: 'monogram', monogram: clean },
