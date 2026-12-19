@@ -3,12 +3,18 @@ import { buildColorfulText, createLiquidOrb, el, ICONS, showToast } from './dom'
 const STORAGE_KEYS = ['buki_workshop_draft_v1', 'buki_local_stats_v1'] as const;
 
 export function openLegalModal(): void {
+  let closing = false;
   const onKeyDown = (ev: KeyboardEvent): void => {
     if (ev.key === 'Escape') close();
   };
   const close = (): void => {
+    if (closing) return;
+    closing = true;
     document.removeEventListener('keydown', onKeyDown);
-    backdrop.remove();
+    backdrop.classList.add('is-closing');
+    window.setTimeout(() => {
+      backdrop.remove();
+    }, 170);
   };
   document.addEventListener('keydown', onKeyDown);
 

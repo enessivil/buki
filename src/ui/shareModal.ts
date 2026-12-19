@@ -11,12 +11,18 @@ export interface ShareModalOptions {
 export function openShareModal(options: ShareModalOptions): void {
   const { result, recipientName, onOpenSurprise, onExportImage } = options;
 
+  let closing = false;
   const onKeyDown = (ev: KeyboardEvent): void => {
     if (ev.key === 'Escape') close();
   };
   const close = (): void => {
+    if (closing) return;
+    closing = true;
     document.removeEventListener('keydown', onKeyDown);
-    backdrop.remove();
+    backdrop.classList.add('is-closing');
+    window.setTimeout(() => {
+      backdrop.remove();
+    }, 170);
   };
   document.addEventListener('keydown', onKeyDown);
 

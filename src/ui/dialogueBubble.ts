@@ -62,11 +62,6 @@ export class DialogueBubble {
       this.timerId = null;
     }
 
-    // Pop animation on new line
-    this.element.classList.remove('is-speaking-pop');
-    void this.element.offsetWidth;
-    this.element.classList.add('is-speaking-pop');
-
     if (this.reducedMotion) {
       this.textEl.textContent = this.fullText;
       this.florist.setMood(postMood, postMood === 'happy' ? 1600 : undefined);

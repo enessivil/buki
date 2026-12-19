@@ -105,9 +105,9 @@ textarea:focus-visible {
   -webkit-backdrop-filter: blur(22px) saturate(165%);
   white-space: nowrap;
   transition:
-    transform 0.24s var(--ease-spring),
-    background 0.2s ease,
-    box-shadow 0.22s ease;
+    transform var(--dur-press) var(--ease-out),
+    background 180ms ease,
+    box-shadow 180ms ease;
 }
 
 [data-theme='paper'] .btn {
@@ -129,17 +129,8 @@ textarea:focus-visible {
   transition: opacity 0.22s ease;
 }
 
-.btn:hover:not(:disabled) {
-  background: var(--glass-pill-bg-hover);
-  box-shadow: var(--glass-pill-shadow-hover);
-}
-
-.btn:hover:not(:disabled)::before {
-  opacity: 1;
-}
-
 .btn:active:not(:disabled) {
-  transform: scale(0.965);
+  transform: scale(0.97);
 }
 
 .btn-primary {
@@ -158,9 +149,20 @@ textarea:focus-visible {
   -webkit-backdrop-filter: blur(14px);
 }
 
-.btn-ghost:hover:not(:disabled) {
-  background: var(--surface-chip-hover);
-  box-shadow: none;
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover:not(:disabled) {
+    background: var(--glass-pill-bg-hover);
+    box-shadow: var(--glass-pill-shadow-hover);
+  }
+
+  .btn:hover:not(:disabled)::before {
+    opacity: 1;
+  }
+
+  .btn-ghost:hover:not(:disabled) {
+    background: var(--surface-chip-hover);
+    box-shadow: none;
+  }
 }
 
 .btn-sm {
@@ -238,7 +240,7 @@ textarea:focus-visible {
   -webkit-backdrop-filter: blur(20px);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.24s var(--ease-cinematic), transform 0.28s var(--ease-spring);
+  transition: opacity var(--dur-toast) ease, transform var(--dur-toast) var(--ease-out);
 }
 
 .toast.is-visible {
@@ -257,7 +259,14 @@ textarea:focus-visible {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  animation: fadeIn 0.22s var(--ease-cinematic);
+  animation: fadeIn var(--dur-fast) var(--ease-out);
+}
+
+.modal-backdrop.is-closing {
+  animation: none;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms var(--ease-out);
 }
 
 .modal-card {
@@ -270,7 +279,14 @@ textarea:focus-visible {
   background: var(--surface-elevated);
   border: 1px solid var(--border-strong);
   box-shadow: var(--shadow-float), inset 0 1px 0 rgba(255, 255, 255, 0.24);
-  animation: modalReveal 0.32s var(--ease-spring);
+  animation: modalReveal 240ms var(--ease-out);
+}
+
+.modal-backdrop.is-closing .modal-card {
+  animation: none;
+  opacity: 0;
+  transform: translateY(6px) scale(0.96);
+  transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out);
 }
 
 .legal-section {
@@ -330,10 +346,58 @@ textarea:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+  .modal-card,
+  .envelope-card,
+  .atelier-bottom,
+  .draw-floating-bar,
+  .stem-chip.is-new {
+    animation: fadeIn 180ms ease both;
+  }
+
+  .wax-seal,
+  .seal-shockwave {
+    animation: none;
+  }
+
+  .btn,
+  .flower-pill,
+  .option-pill,
+  .swatch-btn,
+  .pixel-florist-frame {
+    transition: background 150ms ease, color 150ms ease, border-color 150ms ease, opacity 150ms ease;
+  }
+
+  .btn:active:not(:disabled),
+  .flower-pill:active,
+  .option-pill:active,
+  .pixel-florist-frame:active {
+    transform: none;
+  }
+
+  .toast {
+    transform: translateX(-50%) translateY(0) scale(1);
+    transition: opacity 180ms ease;
+  }
+
+  .seal-curtain {
+    transition: opacity 220ms ease;
+  }
+
+  .seal-curtain.is-opening {
+    transform: none;
+    filter: none;
+  }
+
+  .dock-tray.is-tab-entering {
+    animation: fadeIn 150ms ease;
+  }
+
+  .modal-backdrop.is-closing {
+    transition: opacity 160ms ease;
+  }
+
+  .modal-backdrop.is-closing .modal-card {
+    transform: none;
+    transition: opacity 160ms ease;
   }
 }

@@ -31,6 +31,8 @@ export class SurpriseView {
   private floriographyOpen = false;
   private noteCollapsed = false;
   private lastExportAt = 0;
+  private playerHideTimer: number | null = null;
+  private playerExpandRaf: number | null = null;
 
   constructor(options: SurpriseViewOptions) {
     const { container, payload, bouquetId, initialLoves = 0, isPreview = false } = options;
@@ -81,7 +83,8 @@ export class SurpriseView {
         ]),
       ),
     ]);
-    floriographyDrawer.style.display = 'none';
+    floriographyDrawer.inert = true;
+    floriographyDrawer.setAttribute('aria-hidden', 'true');
 
     const downloadPoster = (format: 'story' | 'square'): void => {
       const now = Date.now();
@@ -105,6 +108,23 @@ export class SurpriseView {
     const brandWordmark = el('span', { className: 'brand-title' });
     brandWordmark.appendChild(buildColorfulText('Buki', 'letters'));
 
+    const floriographyBtn = el(
+      'button',
+      {
+        className: 'btn btn-ghost btn-sm',
+        type: 'button',
+        onClick: () => {
+          this.floriographyOpen = !this.floriographyOpen;
+          floriographyDrawer.classList.toggle('is-open', this.floriographyOpen);
+          floriographyDrawer.inert = !this.floriographyOpen;
+          floriographyDrawer.setAttribute('aria-hidden', String(!this.floriographyOpen));
+          floriographyBtn.setAttribute('aria-expanded', String(this.floriographyOpen));
+        },
+      },
+      [createSvgIcon(ICONS.sparkle, 14), 'Çiçeklerin dili'],
+    );
+    floriographyBtn.setAttribute('aria-expanded', 'false');
+
     const topbar = el('header', { className: 'surprise-topbar' }, [
       brandWordmark,
       el('div', { className: 'surprise-actions' }, [
@@ -121,18 +141,7 @@ export class SurpriseView {
           },
           [createSvgIcon(ICONS.refresh, 14), 'Tekrar büyüt'],
         ),
-        el(
-          'button',
-          {
-            className: 'btn btn-ghost btn-sm',
-            type: 'button',
-            onClick: () => {
-              this.floriographyOpen = !this.floriographyOpen;
-              floriographyDrawer.style.display = this.floriographyOpen ? 'block' : 'none';
-            },
-          },
-          [createSvgIcon(ICONS.sparkle, 14), 'Çiçeklerin dili'],
-        ),
+        floriographyBtn,
         el(
           'button',
           {
@@ -189,6 +198,12 @@ export class SurpriseView {
     if (parsedMusic) {
       let playerOpen = false;
       const frameHolder = el('div');
+      const frameCollapse = el('div', { className: 'collapsible-grid is-collapsed' }, [
+        el('div', { className: 'collapsible-grid-inner' }, [frameHolder]),
+      ]);
+      frameCollapse.inert = true;
+      frameCollapse.setAttribute('aria-hidden', 'true');
+
       const togglePlayBtn = el(
         'button',
         {
@@ -197,28 +212,61 @@ export class SurpriseView {
           onClick: () => {
             playerOpen = !playerOpen;
             if (playerOpen) {
+              if (this.playerHideTimer !== null) {
+                window.clearTimeout(this.playerHideTimer);
+                this.playerHideTimer = null;
+              }
               // Automatically mute procedural synth so tracks never clash
               this.audio.setMuted(true);
               muteBtn.replaceChildren(createSvgIcon(ICONS.mute, 14), 'Sesi Aç');
-              const iframe = document.createElement('iframe');
-              iframe.className = 'music-embed-frame';
-              iframe.src = parsedMusic.embedUrl;
-              iframe.height = parsedMusic.provider === 'youtube' ? '185' : '80';
-              iframe.allow =
-                'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
-              iframe.referrerPolicy = 'strict-origin-when-cross-origin';
-              iframe.title =
-                parsedMusic.provider === 'youtube' ? 'YouTube Müzik Oynatıcı' : 'Spotify Oynatıcı';
-              frameHolder.replaceChildren(iframe);
+              if (frameHolder.childElementCount === 0) {
+                const iframe = document.createElement('iframe');
+                iframe.className = 'music-embed-frame';
+                iframe.src = parsedMusic.embedUrl;
+                iframe.height = parsedMusic.provider === 'youtube' ? '185' : '80';
+                iframe.allow =
+                  'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
+                iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+                iframe.title =
+                  parsedMusic.provider === 'youtube' ? 'YouTube Müzik Oynatıcı' : 'Spotify Oynatıcı';
+                frameHolder.replaceChildren(iframe);
+              }
+              frameCollapse.inert = false;
+              frameCollapse.setAttribute('aria-hidden', 'false');
+              togglePlayBtn.setAttribute('aria-expanded', 'true');
               togglePlayBtn.replaceChildren(createLiquidOrb(ICONS.music, 12), 'Oynatıcıyı Gizle');
+              if (this.playerExpandRaf !== null) {
+                window.cancelAnimationFrame(this.playerExpandRaf);
+              }
+              this.playerExpandRaf = window.requestAnimationFrame(() => {
+                this.playerExpandRaf = null;
+                frameCollapse.classList.remove('is-collapsed');
+              });
             } else {
-              frameHolder.replaceChildren();
+              if (this.playerExpandRaf !== null) {
+                window.cancelAnimationFrame(this.playerExpandRaf);
+                this.playerExpandRaf = null;
+              }
+              frameCollapse.classList.add('is-collapsed');
+              frameCollapse.inert = true;
+              frameCollapse.setAttribute('aria-hidden', 'true');
+              togglePlayBtn.setAttribute('aria-expanded', 'false');
               togglePlayBtn.replaceChildren(createLiquidOrb(ICONS.music, 12), 'Burada Dinle');
+              if (this.playerHideTimer !== null) {
+                window.clearTimeout(this.playerHideTimer);
+              }
+              this.playerHideTimer = window.setTimeout(() => {
+                this.playerHideTimer = null;
+                if (!playerOpen) {
+                  frameHolder.replaceChildren();
+                }
+              }, 250);
             }
           },
         },
         [createLiquidOrb(ICONS.music, 12), 'Burada Dinle'],
       );
+      togglePlayBtn.setAttribute('aria-expanded', 'false');
 
       musicCard = el('div', { className: 'music-card' }, [
         el('div', { className: 'music-card-row' }, [
@@ -247,12 +295,12 @@ export class SurpriseView {
           className: 'input-hint',
           text: 'Harici oynatıcı yalnızca "Burada Dinle" düğmesine tıkladığında yüklenir.',
         }),
-        frameHolder,
+        frameCollapse,
       ]);
     }
 
     // Editorial note card + explicit UGC disclaimer
-    const noteBodyWrap = el('div', {}, [
+    const noteBodyWrap = el('div', { className: 'note-body-wrap' }, [
       el('p', {
         className: 'note-body',
         text:
@@ -273,16 +321,25 @@ export class SurpriseView {
       }),
     ]);
 
+    const noteBodyCollapse = el('div', { className: 'collapsible-grid' }, [
+      el('div', { className: 'collapsible-grid-inner' }, [noteBodyWrap]),
+    ]);
+    noteBodyCollapse.setAttribute('aria-hidden', 'false');
+
     const collapseNoteBtn = el('button', {
       className: 'btn btn-sm',
       type: 'button',
       text: 'Gizle',
       onClick: () => {
         this.noteCollapsed = !this.noteCollapsed;
-        noteBodyWrap.style.display = this.noteCollapsed ? 'none' : 'block';
+        noteBodyCollapse.classList.toggle('is-collapsed', this.noteCollapsed);
+        noteBodyCollapse.inert = this.noteCollapsed;
+        noteBodyCollapse.setAttribute('aria-hidden', String(this.noteCollapsed));
+        collapseNoteBtn.setAttribute('aria-expanded', String(!this.noteCollapsed));
         collapseNoteBtn.textContent = this.noteCollapsed ? 'Notu Göster' : 'Gizle';
       },
     });
+    collapseNoteBtn.setAttribute('aria-expanded', 'true');
 
     const noteCard = el('section', { className: 'note-card glass-panel' }, [
       el('div', { className: 'note-card-header' }, [
@@ -292,7 +349,7 @@ export class SurpriseView {
         }),
         collapseNoteBtn,
       ]),
-      noteBodyWrap,
+      noteBodyCollapse,
     ]);
 
     const ecoStamp = el('div', { className: 'eco-stamp glass-panel' }, [
@@ -320,7 +377,7 @@ export class SurpriseView {
       ]),
     ]);
     shell.style.opacity = '0';
-    shell.style.transition = 'opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.22s';
+    shell.style.transition = 'opacity var(--dur-reveal) var(--ease-out) 180ms';
 
     // Stage 1: Sealed Wax Envelope Curtain with multicolor Sour Gummy headline
     const sealBadge = renderWaxSeal(payload.config.seal);
@@ -355,7 +412,7 @@ export class SurpriseView {
           }, 520);
           window.setTimeout(() => {
             curtain.remove();
-          }, 760);
+          }, 560);
         },
       },
       [createLiquidOrb(undefined, 17), 'Buketi aç'],
@@ -380,6 +437,8 @@ export class SurpriseView {
   }
 
   public destroy(): void {
+    if (this.playerHideTimer !== null) window.clearTimeout(this.playerHideTimer);
+    if (this.playerExpandRaf !== null) window.cancelAnimationFrame(this.playerExpandRaf);
     this.audio.destroy();
     this.renderer.destroy();
     this.root.remove();

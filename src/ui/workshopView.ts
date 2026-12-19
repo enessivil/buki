@@ -70,9 +70,11 @@ export class WorkshopView {
   private interactionMode: InteractionMode = 'orbit';
   private brushSize = 1.15;
   private dockCollapsed = false;
+  private tabEnterRaf: number | null = null;
   private audioPreviewPlaying = false;
   private idleTimer: number | null = null;
   private lastAddedSpecies?: FlowerSpecies;
+  private newlyAddedStemIndex: number | null = null;
   private repeatSpeciesCount = 0;
   private lastShareAt = 0;
   private lastExportAt = 0;
@@ -183,6 +185,12 @@ export class WorkshopView {
 
     // Floating Atelier Dock (collapsible tray + single command rail)
     this.trayEl = el('div', { className: 'dock-tray' });
+    this.trayEl.setAttribute('aria-hidden', 'false');
+    this.trayEl.addEventListener('animationend', (ev) => {
+      if (ev.target === this.trayEl) {
+        this.trayEl.classList.remove('is-tab-entering');
+      }
+    });
 
     const tabsSpec: Array<{ id: StudioTab; label: string }> = [
       { id: 'flowers', label: 'Çiçekler' },
@@ -218,8 +226,9 @@ export class WorkshopView {
         ariaLabel: 'Tezgâh rafını gizle veya aç',
         onClick: () => this.setDockCollapsed(!this.dockCollapsed),
       },
-      [createSvgIcon(ICONS.chevronDown, 15)],
+      [el('span', { className: 'dock-toggle-chevron' }, [createSvgIcon(ICONS.chevronDown, 15)])],
     );
+    this.toggleDockBtn.setAttribute('aria-expanded', 'true');
 
     const actionsRow = el('div', { className: 'dock-actions' }, [
       this.toggleDockBtn,
@@ -248,7 +257,13 @@ export class WorkshopView {
     ]);
 
     const dockRail = el('div', { className: 'dock-rail' }, [tabsRow, actionsRow]);
-    this.dockEl = el('section', { className: 'atelier-dock glass-panel' }, [this.trayEl, dockRail]);
+    const trayCollapse = el('div', { className: 'dock-tray-collapse' }, [
+      el('div', { className: 'dock-tray-inner' }, [this.trayEl]),
+    ]);
+    this.dockEl = el('section', { className: 'atelier-dock glass-panel' }, [
+      trayCollapse,
+      dockRail,
+    ]);
 
     const bottomConstellation = el('div', { className: 'atelier-bottom' }, [
       this.bubble.element,
@@ -270,6 +285,7 @@ export class WorkshopView {
 
   public destroy(): void {
     if (this.idleTimer !== null) window.clearTimeout(this.idleTimer);
+    if (this.tabEnterRaf !== null) window.cancelAnimationFrame(this.tabEnterRaf);
     this.audio.destroy();
     this.bubble.destroy();
     this.renderer.destroy();
@@ -279,9 +295,9 @@ export class WorkshopView {
   private setDockCollapsed(collapsed: boolean): void {
     this.dockCollapsed = collapsed;
     this.dockEl.classList.toggle('is-collapsed', collapsed);
-    this.toggleDockBtn.replaceChildren(
-      createSvgIcon(collapsed ? ICONS.chevronUp : ICONS.chevronDown, 15),
-    );
+    this.trayEl.setAttribute('aria-hidden', String(collapsed));
+    this.trayEl.inert = collapsed;
+    this.toggleDockBtn.setAttribute('aria-expanded', String(!collapsed));
   }
 
   private getPayload(): BouquetPayload {
@@ -372,6 +388,7 @@ export class WorkshopView {
   }
 
   private switchTab(tab: StudioTab): void {
+    const changed = this.activeTab !== tab;
     this.activeTab = tab;
     this.tabButtons.forEach((btn, id) => {
       btn.classList.toggle('is-active', id === tab);
@@ -380,6 +397,16 @@ export class WorkshopView {
       this.setMode('orbit');
     }
     this.renderActiveTab();
+    if (changed) {
+      if (this.tabEnterRaf !== null) {
+        window.cancelAnimationFrame(this.tabEnterRaf);
+      }
+      this.trayEl.classList.remove('is-tab-entering');
+      this.tabEnterRaf = window.requestAnimationFrame(() => {
+        this.tabEnterRaf = null;
+        this.trayEl.classList.add('is-tab-entering');
+      });
+    }
   }
 
   private setMode(mode: InteractionMode): void {
@@ -495,7 +522,7 @@ export class WorkshopView {
       dot.style.background = COLOR_MAP[stem.color].swatch;
 
       stemList.appendChild(
-        el('div', { className: 'stem-chip' }, [
+        el('div', { className: `stem-chip${idx === this.newlyAddedStemIndex ? ' is-new' : ''}` }, [
           el(
             'button',
             {
@@ -523,6 +550,7 @@ export class WorkshopView {
         ]),
       );
     });
+    this.newlyAddedStemIndex = null;
 
     const shuffleBtn = el(
       'button',
@@ -1139,6 +1167,7 @@ export class WorkshopView {
           ? 'ivory'
           : this.selectedColor;
 
+    this.newlyAddedStemIndex = this.config.flowers.length;
     this.config = {
       ...this.config,
       flowers: [...this.config.flowers, { species, color: useColor }],

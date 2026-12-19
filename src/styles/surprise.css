@@ -47,7 +47,10 @@
   padding: 18px 20px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+}
+
+.note-body-wrap {
+  padding-top: 10px;
 }
 
 .note-card-header {
@@ -123,6 +126,7 @@
 }
 
 .music-embed-frame {
+  display: block;
   width: 100%;
   border: 0;
   border-radius: var(--radius-sm);
@@ -158,7 +162,10 @@
   background: radial-gradient(circle at 50% 42%, rgba(28, 22, 42, 0.94), rgba(7, 9, 16, 0.99));
   backdrop-filter: blur(22px);
   -webkit-backdrop-filter: blur(22px);
-  transition: opacity 0.72s var(--ease-cinematic), transform 0.72s var(--ease-cinematic), filter 0.72s ease;
+  transition:
+    opacity var(--dur-reveal) var(--ease-out),
+    transform var(--dur-reveal) var(--ease-out),
+    filter var(--dur-reveal) var(--ease-out);
 }
 
 [data-theme='paper'] .seal-curtain {
@@ -182,7 +189,7 @@
   flex-direction: column;
   align-items: center;
   gap: 16px;
-  animation: modalReveal 0.5s var(--ease-spring);
+  animation: modalReveal 360ms var(--ease-out);
 }
 
 .wax-seal {
@@ -217,7 +224,7 @@
   box-shadow: 0 0 28px var(--accent);
   pointer-events: none;
   z-index: 45;
-  animation: shockwaveExpand 0.85s var(--ease-cinematic) forwards;
+  animation: shockwaveExpand 700ms var(--ease-out) forwards;
 }
 
 .envelope-title {
@@ -252,8 +259,35 @@
   overflow-y: auto;
   border-radius: var(--radius-lg);
   padding: 16px;
+  transform-origin: top right;
+  opacity: 0;
+  transform: scale(0.95) translateY(-6px);
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+
+.floriography-drawer.is-open {
+  opacity: 1;
+  transform: scale(1) translateY(0);
   pointer-events: auto;
-  animation: modalReveal 0.26s var(--ease-spring);
+}
+
+.collapsible-grid {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition: grid-template-rows 240ms var(--ease-drawer), opacity 180ms var(--ease-out);
+}
+
+.collapsible-grid.is-collapsed {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.collapsible-grid-inner {
+  overflow: hidden;
+  min-height: 0;
 }
 
 .floriography-item {
@@ -299,5 +333,34 @@
   .eco-stamp {
     font-size: 11px;
     padding: 7px 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .envelope-card {
+    animation: fadeIn 180ms ease both;
+  }
+
+  .wax-seal,
+  .seal-shockwave {
+    animation: none;
+  }
+
+  .seal-curtain {
+    transition: opacity 220ms ease;
+  }
+
+  .seal-curtain.is-opening {
+    transform: none;
+    filter: none;
+  }
+
+  .floriography-drawer {
+    transform: none;
+    transition: opacity 180ms ease;
+  }
+
+  .floriography-drawer.is-open {
+    transform: none;
   }
 }
