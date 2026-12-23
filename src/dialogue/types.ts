@@ -1,4 +1,4 @@
-import type { FloristTone, FlowerSpecies, MusicPresetId, ThemeId, WrapStyle } from '../shared/types';
+import type { FlowerSpecies, MusicPresetId, ThemeId, WrapStyle } from '../shared/types';
 
 export type DialogueEvent =
   | 'INIT'
@@ -15,7 +15,6 @@ export type DialogueEvent =
   | 'CHARM_ADDED'
   | 'LABEL_ADDED'
   | 'RECIPE_APPLIED'
-  | 'TONE_SWITCHED'
   | 'PREVIEW_OPENED'
   | 'SHARE_SUCCESS'
   | 'SHUFFLE_SEED'
@@ -33,7 +32,6 @@ export interface DialogueContext {
   theme: ThemeId;
   wrap: WrapStyle;
   musicPreset: MusicPresetId;
-  tone: FloristTone;
 }
 
 export interface DialogueCondition {
@@ -55,7 +53,6 @@ export interface DialogueRule {
 }
 
 export interface DialoguePack {
-  tone: FloristTone;
   personaName: string;
   personaBadge: string;
   rules: DialogueRule[];

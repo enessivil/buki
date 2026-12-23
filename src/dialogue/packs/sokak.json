@@ -1,7 +1,6 @@
 {
-  "tone": "sokak",
   "personaName": "Usta Çiçekçi",
-  "personaBadge": "Samimi Tezgâh",
+  "personaBadge": "",
   "rules": [
     {
       "id": "init",
@@ -264,14 +263,6 @@
       ]
     },
     {
-      "id": "tone",
-      "event": "TONE_SWITCHED",
-      "priority": 90,
-      "variants": [
-        "Hele şükür samimiyete döndük! Gel şöyle rahat rahat hazırlayalım şu buketi."
-      ]
-    },
-    {
       "id": "shuffle",
       "event": "SHUFFLE_SEED",
       "priority": 30,
@@ -303,8 +294,8 @@
       "priority": 10,
       "cooldownMs": 28000,
       "variants": [
-        "İpucu: 'Çiz & Süsle' sekmesinden buketin üstüne parlayan kalp çizebilirsin!",
-        "Kararsız kaldıysan 'Tarifler' sekmesinden tek tıkla hazır buket dene."
+        "İpucu: 'Süsle' sekmesinden buketin üstüne parlayan kalp çizebilirsin!",
+        "Kararsız kaldıysan 'Çiçek' içindeki 'Tarifler' sekmesinden tek tıkla hazır buket dene."
       ]
     }
   ]

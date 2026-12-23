@@ -33,8 +33,6 @@ export type MusicPresetId =
   | 'bahar-sabahi'
   | 'sessiz';
 
-export type FloristTone = 'sokak' | 'butik';
-
 export type CharmKind = 'heart' | 'butterfly' | 'star' | 'moon' | 'infinity' | 'note';
 
 export type SealStyle = 'heart' | 'flower' | 'star' | 'moon' | 'monogram';

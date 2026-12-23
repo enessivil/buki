@@ -1,4 +1,4 @@
-import type { FloristTone, ThemeId } from '../shared/types';
+import type { ThemeId } from '../shared/types';
 
 export type FloristMood = 'idle' | 'talking' | 'happy' | 'thinking';
 
@@ -54,9 +54,7 @@ interface PixelParticle {
   kind: 'heart' | 'sparkle';
 }
 
-interface TonePalette {
-  bgTop: string;
-  bgBottom: string;
+interface FloristPalette {
   hatMain: string;
   hatShade: string;
   hatAccent: string;
@@ -71,47 +69,23 @@ interface TonePalette {
   apronShade: string;
   stall: string;
   stallTop: string;
-  glasses?: string;
 }
 
-const PALETTES: Readonly<Record<FloristTone, TonePalette>> = {
-  sokak: {
-    bgTop: '#1E2538',
-    bgBottom: '#131724',
-    hatMain: '#E86A58',
-    hatShade: '#B64638',
-    hatAccent: '#FFE082',
-    hair: '#3A2622',
-    skin: '#F3C5A2',
-    skinShade: '#D79E79',
-    cheek: '#F28B82',
-    eye: '#1E1A24',
-    mouth: '#A63A43',
-    shirt: '#FFF6E8',
-    apron: '#E8A53A',
-    apronShade: '#BF7F22',
-    stall: '#7C4F32',
-    stallTop: '#A46D46',
-  },
-  butik: {
-    bgTop: '#19292B',
-    bgBottom: '#111B1D',
-    hatMain: '#5C8D76',
-    hatShade: '#3E6755',
-    hatAccent: '#F3D27A',
-    hair: '#2E2326',
-    skin: '#F6CFB4',
-    skinShade: '#D8A98B',
-    cheek: '#F09CA8',
-    eye: '#1D1D26',
-    mouth: '#9B4251',
-    shirt: '#F8F4EC',
-    apron: '#3D6B59',
-    apronShade: '#2A4E40',
-    stall: '#6A5B4D',
-    stallTop: '#8F7B68',
-    glasses: '#F3D27A',
-  },
+const FLORIST_PALETTE: FloristPalette = {
+  hatMain: '#E86A58',
+  hatShade: '#B64638',
+  hatAccent: '#FFE082',
+  hair: '#3A2622',
+  skin: '#F3C5A2',
+  skinShade: '#D79E79',
+  cheek: '#F28B82',
+  eye: '#1E1A24',
+  mouth: '#A63A43',
+  shirt: '#FFF6E8',
+  apron: '#E8A53A',
+  apronShade: '#BF7F22',
+  stall: '#7C4F32',
+  stallTop: '#A46D46',
 };
 
 // 24x24 base portrait pixel map (characters map to semantic palette tokens)
@@ -163,7 +137,6 @@ export function getBaseSpriteDimensions(): { width: number; height: number } {
 export class PixelFloristCanvas {
   public readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
-  private tone: FloristTone;
   private theme: ThemeId;
   private mood: FloristMood = 'idle';
   private moodResetTimer: number | null = null;
@@ -173,8 +146,7 @@ export class PixelFloristCanvas {
   private particles: PixelParticle[] = [];
   private readonly reducedMotion: boolean;
 
-  constructor(initialTone: FloristTone = 'sokak', onPoke?: () => void, initialTheme: ThemeId = 'night') {
-    this.tone = initialTone;
+  constructor(onPoke?: () => void, initialTheme: ThemeId = 'night') {
     this.theme = initialTheme;
     this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
@@ -212,12 +184,6 @@ export class PixelFloristCanvas {
       };
       this.rafId = requestAnimationFrame(tick);
     }
-  }
-
-  public setTone(tone: FloristTone): void {
-    this.tone = tone;
-    this.triggerHappy();
-    this.drawFrame();
   }
 
   public setTheme(theme: ThemeId): void {
@@ -275,7 +241,7 @@ export class PixelFloristCanvas {
 
   private drawFrame(): void {
     const ctx = this.ctx;
-    const pal = PALETTES[this.tone];
+    const pal = FLORIST_PALETTE;
     const backdrop = THEME_BACKDROPS[this.theme];
 
     // Theme-harmonized conservatory sky inside pixel portrait frame
@@ -332,7 +298,7 @@ export class PixelFloristCanvas {
       this.px(3, handY - 2, '#FF9EC1');
     }
 
-    // Eyes (blinking in idle, happy ^ ^ arcs in happy, glasses in butik mode)
+    // Eyes (blinking in idle, happy ^ ^ arcs in happy)
     const eyeY = 9 + bounce;
     const isBlinking = !this.reducedMotion && this.mood === 'idle' && this.elapsed % 3.4 > 3.24;
 
@@ -356,16 +322,6 @@ export class PixelFloristCanvas {
       this.px(14, eyeY, pal.eye);
       this.px(15, eyeY, pal.eye);
       this.px(14, eyeY - 1, '#FFFFFF');
-    }
-
-    // Boutique round golden glasses
-    if (pal.glasses) {
-      this.px(7, eyeY, pal.glasses);
-      this.px(10, eyeY, pal.glasses);
-      this.px(11, eyeY, pal.glasses);
-      this.px(12, eyeY, pal.glasses);
-      this.px(13, eyeY, pal.glasses);
-      this.px(16, eyeY, pal.glasses);
     }
 
     // Animated Mouth synced to mood/talking
@@ -437,7 +393,7 @@ export class PixelFloristCanvas {
     }
   }
 
-  private resolveToken(ch: string, pal: TonePalette): string | null {
+  private resolveToken(ch: string, pal: FloristPalette): string | null {
     switch (ch) {
       case 'H':
         return pal.hatMain;

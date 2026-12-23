@@ -1,5 +1,5 @@
 import type { DialogueOutput } from '../dialogue/engine';
-import type { FloristTone, ThemeId } from '../shared/types';
+import type { ThemeId } from '../shared/types';
 import { el } from './dom';
 import { PixelFloristCanvas, type FloristMood } from './pixelFlorist';
 
@@ -7,7 +7,6 @@ export class DialogueBubble {
   public readonly element: HTMLElement;
   private readonly florist: PixelFloristCanvas;
   private readonly nameEl: HTMLElement;
-  private readonly tagEl: HTMLElement;
   private readonly textEl: HTMLElement;
 
   private fullText = '';
@@ -17,13 +16,11 @@ export class DialogueBubble {
 
   constructor(
     initial: DialogueOutput,
-    initialTone: FloristTone = 'sokak',
     onPoke?: () => void,
     initialTheme: ThemeId = 'night',
   ) {
     this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     this.florist = new PixelFloristCanvas(
-      initialTone,
       () => {
         if (this.compact) {
           this.setCompact(false);
@@ -33,7 +30,6 @@ export class DialogueBubble {
       initialTheme,
     );
     this.nameEl = el('span', { className: 'dialogue-name', text: initial.personaName });
-    this.tagEl = el('span', { className: 'dialogue-tag', text: initial.personaBadge });
     this.textEl = el('p', { className: 'dialogue-text' });
 
     const avatarFrame = el(
@@ -46,7 +42,7 @@ export class DialogueBubble {
     );
 
     const body = el('div', { className: 'dialogue-body' }, [
-      el('div', { className: 'dialogue-meta' }, [this.nameEl, this.tagEl]),
+      el('div', { className: 'dialogue-meta' }, [this.nameEl]),
       this.textEl,
     ]);
 
@@ -69,10 +65,6 @@ export class DialogueBubble {
     this.say(initial, 'happy');
   }
 
-  public setTone(tone: FloristTone): void {
-    this.florist.setTone(tone);
-  }
-
   public setTheme(theme: ThemeId): void {
     this.florist.setTheme(theme);
   }
@@ -84,7 +76,6 @@ export class DialogueBubble {
 
   public say(output: DialogueOutput, postMood: FloristMood = 'idle'): void {
     this.nameEl.textContent = output.personaName;
-    this.tagEl.textContent = output.personaBadge;
     this.fullText = output.text;
 
     if (this.timerId !== null) {

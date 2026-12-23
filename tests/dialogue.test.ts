@@ -15,14 +15,13 @@ function makeContext(overrides: Partial<DialogueContext> = {}): DialogueContext 
     theme: 'night',
     wrap: 'mesh',
     musicPreset: 'yagmurlu-aksam',
-    tone: 'sokak',
     ...overrides,
   };
 }
 
 describe('DialogueEngine state machine', () => {
   it('selects higher-priority contextual rules and respects cooldowns', () => {
-    const engine = new DialogueEngine('sokak');
+    const engine = new DialogueEngine();
     const t0 = 100_000;
 
     // 3 consecutive roses triggers high-priority rose streak line
@@ -50,13 +49,11 @@ describe('DialogueEngine state machine', () => {
     expect(sixOut?.ruleId).toBe('add-many-6');
   });
 
-  it('switches cleanly between sokak and butik personas', () => {
-    const engine = new DialogueEngine('sokak');
-    expect(engine.getPersona().badge).toBe('Samimi Tezgâh');
-
-    const switched = engine.setTone('butik', makeContext());
-    expect(engine.getTone()).toBe('butik');
-    expect(switched.personaBadge).toBe('Kibar Butik');
-    expect(switched.ruleId).toBe('tone');
+  it('exposes the unified Usta Çiçekçi persona cleanly', () => {
+    const engine = new DialogueEngine();
+    expect(engine.getPersona().name).toBe('Usta Çiçekçi');
+    const init = engine.dispatch('INIT', makeContext());
+    expect(init?.personaName).toBe('Usta Çiçekçi');
+    expect(init?.text.length).toBeGreaterThan(10);
   });
 });

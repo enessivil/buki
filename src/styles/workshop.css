@@ -54,30 +54,6 @@
   flex-shrink: 0;
 }
 
-.tone-switch {
-  display: inline-flex;
-  padding: 3px;
-  border-radius: var(--radius-pill);
-  gap: 3px;
-}
-
-.tone-btn {
-  padding: 6px 12px;
-  min-height: 32px;
-  border-radius: var(--radius-pill);
-  font-family: var(--font-display);
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  transition: background 180ms ease, color 180ms ease, box-shadow 180ms ease;
-}
-
-.tone-btn.is-active {
-  background: var(--glass-pill-primary);
-  color: var(--text-primary);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.78), 0 4px 12px rgba(0, 0, 0, 0.18);
-}
-
 /* Middle Gallery Stage: Cozy Pixel Florist (top-left) + Quiet Zoom Pill (top-right / mid-right) + Draw Bar */
 .stage-middle {
   flex: 1;
@@ -880,17 +856,8 @@
     border-radius: 50%;
   }
 
-  .tone-btn {
-    padding: 5px 10px;
-    font-size: 12.5px;
-  }
-
   .dialogue-card {
     max-width: calc(100vw - 80px);
-  }
-
-  .dialogue-tag {
-    display: none;
   }
 
   .island-bar {

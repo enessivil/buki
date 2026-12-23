@@ -1,5 +1,3 @@
-import type { FloristTone } from '../shared/types';
-import butikPackRaw from './packs/butik.json';
 import sokakPackRaw from './packs/sokak.json';
 import type {
   DialogueCondition,
@@ -9,10 +7,7 @@ import type {
   DialogueRule,
 } from './types';
 
-const PACKS: Readonly<Record<FloristTone, DialoguePack>> = {
-  sokak: sokakPackRaw as DialoguePack,
-  butik: butikPackRaw as DialoguePack,
-};
+const PACK: DialoguePack = sokakPackRaw as DialoguePack;
 
 export interface DialogueOutput {
   ruleId: string;
@@ -28,31 +23,9 @@ export interface DialogueOutput {
 export class DialogueEngine {
   private readonly lastTriggered = new Map<string, number>();
   private readonly recentLines: string[] = [];
-  private tone: FloristTone;
-
-  constructor(initialTone: FloristTone = 'sokak') {
-    this.tone = initialTone;
-  }
-
-  public getTone(): FloristTone {
-    return this.tone;
-  }
 
   public getPersona(): { name: string; badge: string } {
-    const pack = PACKS[this.tone];
-    return { name: pack.personaName, badge: pack.personaBadge };
-  }
-
-  public setTone(tone: FloristTone, ctx: DialogueContext, now = Date.now()): DialogueOutput {
-    this.tone = tone;
-    return (
-      this.dispatch('TONE_SWITCHED', { ...ctx, tone }, now) ?? {
-        ruleId: 'tone-fallback',
-        text: PACKS[tone].rules[0]?.variants[0] ?? 'Hoş geldin!',
-        personaName: PACKS[tone].personaName,
-        personaBadge: PACKS[tone].personaBadge,
-      }
-    );
+    return { name: PACK.personaName, badge: PACK.personaBadge };
   }
 
   public dispatch(
@@ -60,8 +33,7 @@ export class DialogueEngine {
     ctx: DialogueContext,
     now = Date.now(),
   ): DialogueOutput | null {
-    const pack = PACKS[this.tone];
-    const candidates = pack.rules
+    const candidates = PACK.rules
       .filter((rule) => rule.event === event)
       .filter((rule) => this.matchesCondition(rule.when, ctx))
       .filter((rule) => this.isOffCooldown(rule, now))
@@ -70,14 +42,14 @@ export class DialogueEngine {
     const chosen = candidates[0];
     if (!chosen || chosen.variants.length === 0) return null;
 
-    this.lastTriggered.set(`${this.tone}:${chosen.id}`, now);
+    this.lastTriggered.set(chosen.id, now);
     const text = this.pickNonRepeatingVariant(chosen.variants);
 
     return {
       ruleId: chosen.id,
       text,
-      personaName: pack.personaName,
-      personaBadge: pack.personaBadge,
+      personaName: PACK.personaName,
+      personaBadge: PACK.personaBadge,
     };
   }
 
@@ -98,7 +70,7 @@ export class DialogueEngine {
 
   private isOffCooldown(rule: DialogueRule, now: number): boolean {
     if (!rule.cooldownMs) return true;
-    const prev = this.lastTriggered.get(`${this.tone}:${rule.id}`);
+    const prev = this.lastTriggered.get(rule.id);
     if (prev === undefined) return true;
     return now - prev >= rule.cooldownMs;
   }

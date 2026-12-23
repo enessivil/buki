@@ -22,7 +22,6 @@ import type {
   BouquetConfig,
   BouquetPayload,
   ColorKey,
-  FloristTone,
   FlowerSpecies,
   LabelFont,
 } from '../shared/types';
@@ -108,7 +107,7 @@ export class WorkshopView {
     options.container.replaceChildren(canvas);
 
     this.audio = new ProceduralAudioEngine();
-    this.dialogue = new DialogueEngine('sokak');
+    this.dialogue = new DialogueEngine();
     this.renderer = new BouquetRenderer(canvas, this.config, {
       onStrokeComplete: (stroke) => {
         if (this.config.drawings.length >= LIMITS.MAX_STROKES) {
@@ -159,18 +158,13 @@ export class WorkshopView {
       ruleId: 'init',
       text: 'Hoş geldin! Koparmadan, sıfır atıkla harika bir buket hazırlayalım.',
       personaName: 'Usta Çiçekçi',
-      personaBadge: 'Samimi tezgâh',
+      personaBadge: '',
     };
     this.bubble = new DialogueBubble(
       initLine,
-      'sokak',
       () => {
         this.renderer.emitCelebrationBurst();
-        showToast(
-          this.dialogue.getTone() === 'sokak'
-            ? 'Çiçekçi el sallıyor: "Buyur canım, ne saralım?"'
-            : 'Atölye çiçekçisi gülümseyerek selam veriyor.',
-        );
+        showToast('Çiçekçi el sallıyor: "Buyur canım, ne saralım?"');
       },
       this.config.theme,
     );
@@ -184,7 +178,6 @@ export class WorkshopView {
       text: 'Hiç çiçek koparılmadı',
     });
 
-    const toneSwitch = this.buildToneSwitch();
     const previewTopBtn = el(
       'button',
       {
@@ -215,7 +208,7 @@ export class WorkshopView {
 
     const topbar = el('header', { className: 'workshop-topbar' }, [
       el('div', { className: 'brand-lockup' }, [brandTitle, this.ecoText]),
-      el('div', { className: 'topbar-right' }, [toneSwitch, previewTopBtn, legalTopBtn]),
+      el('div', { className: 'topbar-right' }, [previewTopBtn, legalTopBtn]),
     ]);
 
     // Upper stage corners: Cozy Pixel Florist (left) + Floating Whisper Zoom Pill (right)
@@ -420,7 +413,6 @@ export class WorkshopView {
       theme: this.config.theme,
       wrap: this.config.wrap,
       musicPreset: this.config.musicPreset,
-      tone: this.dialogue.getTone(),
     };
   }
 
@@ -445,34 +437,6 @@ export class WorkshopView {
     if (stats.totalFlowersSaved > 0) {
       this.ecoText.textContent = `${stats.totalFlowersSaved.toLocaleString('tr-TR')} gerçek çiçek kurtuldu`;
     }
-  }
-
-  private buildToneSwitch(): HTMLElement {
-    const tones: Array<{ id: FloristTone; label: string }> = [
-      { id: 'sokak', label: 'Samimi' },
-      { id: 'butik', label: 'Butik' },
-    ];
-    const btns: HTMLButtonElement[] = [];
-    const wrap = el('div', { className: 'tone-switch glass-panel' });
-
-    tones.forEach((t) => {
-      const btn = el('button', {
-        className: `tone-btn ${this.dialogue.getTone() === t.id ? 'is-active' : ''}`,
-        type: 'button',
-        text: t.label,
-        onClick: () => {
-          if (this.dialogue.getTone() === t.id) return;
-          btns.forEach((b) => b.classList.remove('is-active'));
-          btn.classList.add('is-active');
-          this.bubble.setTone(t.id);
-          const out = this.dialogue.setTone(t.id, this.buildDialogueContext());
-          this.bubble.say(out, 'happy');
-        },
-      });
-      btns.push(btn);
-      wrap.appendChild(btn);
-    });
-    return wrap;
   }
 
   private setMode(mode: InteractionMode): void {
