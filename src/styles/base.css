@@ -85,6 +85,7 @@ textarea:focus-visible {
 /* Luminous Frosted Liquid Glass Pill Buttons (matching Ask agents reference) */
 .btn {
   position: relative;
+  isolation: isolate;
   overflow: hidden;
   display: inline-flex;
   align-items: center;
@@ -118,6 +119,7 @@ textarea:focus-visible {
   content: '';
   position: absolute;
   inset: 0;
+  z-index: -1;
   border-radius: inherit;
   background: radial-gradient(
     circle 84px at var(--gx, 32%) var(--gy, 18%),

@@ -24,6 +24,9 @@ export const LIMITS = {
   MAX_LABELS: 4,
   MAX_LABEL_LENGTH: 36,
   MAX_MUSIC_LINK_LENGTH: 240,
+  MAX_LOCK_QUESTION: 90,
+  MAX_LOCK_HINT: 60,
+  MAX_LOCK_ANSWER: 48,
 } as const;
 
 export interface SpeciesMeta {

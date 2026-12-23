@@ -20,12 +20,26 @@ import {
 } from '../shared/constants';
 import type {
   BouquetConfig,
+  BouquetLock,
   BouquetPayload,
   ColorKey,
   FlowerSpecies,
   LabelFont,
+  LockMode,
 } from '../shared/types';
-import { computeFloriography, parseMusicLink, sanitizeMonogram } from '../shared/validation';
+import {
+  computeFloriography,
+  hashSecretAnswer,
+  parseMusicLink,
+  sanitizeMonogram,
+} from '../shared/validation';
+import {
+  buildWizardBouquet,
+  WIZARD_MOODS,
+  WIZARD_OCCASIONS,
+  WIZARD_RECIPIENTS,
+  type WizardAnswers,
+} from '../shared/wizard';
 import { fetchGlobalStats, saveBouquetHybrid } from '../storage/apiClient';
 import { DialogueBubble } from './dialogueBubble';
 import {
@@ -44,7 +58,7 @@ import { createZoomControls, type ZoomControlsHandle } from './zoomControls';
 const DRAFT_STORAGE_KEY = 'buki_workshop_draft_v1';
 
 type SheetId = 'flowers' | 'decorate' | 'atmosphere' | 'note';
-type FlowerSubtab = 'stems' | 'recipes' | 'guide';
+type FlowerSubtab = 'stems' | 'wizard' | 'recipes' | 'guide';
 
 export interface WorkshopViewOptions {
   container: HTMLElement;
@@ -81,6 +95,15 @@ export class WorkshopView {
   private repeatSpeciesCount = 0;
   private lastShareAt = 0;
   private lastExportAt = 0;
+  private recordingVideo = false;
+  private wizardAnswers: WizardAnswers = {
+    recipient: 'sevgili',
+    occasion: 'icimden',
+    mood: 'romantik',
+  };
+  private lastWizardReason = '';
+  private lastAutoNote = '';
+  private lockAnswerDraft = '';
 
   private readonly shell: HTMLElement;
   private readonly sheetEl: HTMLElement;
@@ -533,6 +556,17 @@ export class WorkshopView {
           },
         }),
         el('button', {
+          className: `sheet-subtab ${this.flowerSubtab === 'wizard' ? 'is-active' : ''}`,
+          type: 'button',
+          text: 'Sihirbaz',
+          onClick: () => {
+            if (this.flowerSubtab === 'wizard') return;
+            this.flowerSubtab = 'wizard';
+            this.renderActiveSheet();
+            this.animateSheetSwap();
+          },
+        }),
+        el('button', {
           className: `sheet-subtab ${this.flowerSubtab === 'recipes' ? 'is-active' : ''}`,
           type: 'button',
           text: `Tarifler (${BOUQUET_RECIPES.length})`,
@@ -546,7 +580,7 @@ export class WorkshopView {
         el('button', {
           className: `sheet-subtab ${this.flowerSubtab === 'guide' ? 'is-active' : ''}`,
           type: 'button',
-          text: 'Anlam rehberi',
+          text: 'Rehber',
           onClick: () => {
             if (this.flowerSubtab === 'guide') return;
             this.flowerSubtab = 'guide';
@@ -559,6 +593,8 @@ export class WorkshopView {
 
       if (this.flowerSubtab === 'stems') {
         this.renderFlowersStems();
+      } else if (this.flowerSubtab === 'wizard') {
+        this.renderBouquetWizard();
       } else if (this.flowerSubtab === 'recipes') {
         this.renderFlowersRecipes();
       } else {
@@ -694,6 +730,120 @@ export class WorkshopView {
       ]),
       flowerStrip,
       el('div', { className: 'tray-row' }, [stemList, shuffleBtn]),
+    );
+  }
+
+  private renderBouquetWizard(): void {
+    const recRow = el('div', { className: 'option-strip' });
+    for (const item of WIZARD_RECIPIENTS) {
+      recRow.appendChild(
+        el('button', {
+          className: `option-pill ${this.wizardAnswers.recipient === item.id ? 'is-active' : ''}`,
+          type: 'button',
+          text: item.label,
+          onClick: () => {
+            this.wizardAnswers = { ...this.wizardAnswers, recipient: item.id };
+            this.renderActiveSheet();
+          },
+        }),
+      );
+    }
+
+    const occRow = el('div', { className: 'option-strip' });
+    for (const item of WIZARD_OCCASIONS) {
+      occRow.appendChild(
+        el('button', {
+          className: `option-pill ${this.wizardAnswers.occasion === item.id ? 'is-active' : ''}`,
+          type: 'button',
+          text: item.label,
+          onClick: () => {
+            this.wizardAnswers = { ...this.wizardAnswers, occasion: item.id };
+            this.renderActiveSheet();
+          },
+        }),
+      );
+    }
+
+    const moodRow = el('div', { className: 'option-strip' });
+    for (const item of WIZARD_MOODS) {
+      moodRow.appendChild(
+        el('button', {
+          className: `option-pill ${this.wizardAnswers.mood === item.id ? 'is-active' : ''}`,
+          type: 'button',
+          text: item.label,
+          onClick: () => {
+            this.wizardAnswers = { ...this.wizardAnswers, mood: item.id };
+            this.renderActiveSheet();
+          },
+        }),
+      );
+    }
+
+    const applyWizard = (): void => {
+      const rec = buildWizardBouquet(this.wizardAnswers);
+      this.config = {
+        ...this.config,
+        ...rec.config,
+        flowers: rec.config.flowers.map((f) => ({ ...f })),
+        seal: { ...rec.config.seal },
+        seed: Math.floor(Math.random() * 9_000_000) + 1000,
+      };
+      const canReplaceNote =
+        !this.note.trim() ||
+        this.note === this.lastAutoNote ||
+        BOUQUET_RECIPES.some((r) => r.sampleNote === this.note);
+      if (canReplaceNote) {
+        this.note = rec.sampleNote;
+        this.lastAutoNote = rec.sampleNote;
+      }
+      this.lastWizardReason = rec.floristReason;
+      this.syncEngine();
+      this.renderer.replayGrowth(0.45);
+      this.renderer.emitCelebrationBurst();
+      this.bubble.say(
+        {
+          ruleId: 'wizard-custom',
+          text: rec.floristReason,
+          personaName: this.dialogue.getPersona().name,
+          personaBadge: '',
+        },
+        'happy',
+      );
+      showToast('Sana özel buket ve not hazırlandı!');
+      this.renderActiveSheet();
+    };
+
+    this.sheetBodyEl.replaceChildren(
+      el('span', {
+        className: 'tray-note',
+        text: '3 hızlı seçim yap, Usta Çiçekçi anlamlarına uygun buketi + notu + müziği hemen kursun.',
+      }),
+      el('div', { className: 'tray-row' }, [
+        el('span', { className: 'tray-label', text: 'Kime?' }),
+        recRow,
+      ]),
+      el('div', { className: 'tray-row' }, [
+        el('span', { className: 'tray-label', text: 'Neden?' }),
+        occRow,
+      ]),
+      el('div', { className: 'tray-row' }, [
+        el('span', { className: 'tray-label', text: 'Hava?' }),
+        moodRow,
+      ]),
+      el('div', { className: 'tray-row' }, [
+        el(
+          'button',
+          {
+            className: 'btn btn-primary btn-sm',
+            type: 'button',
+            onClick: applyWizard,
+          },
+          [createLiquidOrb(ICONS.wand, 13), 'Bana buket oluştur'],
+        ),
+        this.lastWizardReason
+          ? el('span', { className: 'input-hint is-ok', text: this.lastWizardReason })
+          : null,
+      ]),
     );
   }
 
@@ -1282,6 +1432,189 @@ export class WorkshopView {
       },
     });
 
+    const currentLock = this.config.lock ?? { mode: 'none' as LockMode };
+    const lockModeStrip = el('div', { className: 'option-strip' });
+    const lockModes: Array<{ id: LockMode; label: string }> = [
+      { id: 'none', label: 'Kilitsiz' },
+      { id: 'time', label: 'Geri sayım' },
+      { id: 'question', label: 'Gizli soru' },
+    ];
+    for (const lm of lockModes) {
+      lockModeStrip.appendChild(
+        el('button', {
+          className: `option-pill ${currentLock.mode === lm.id ? 'is-active' : ''}`,
+          type: 'button',
+          text: lm.label,
+          onClick: () => {
+            if (lm.id === 'none') {
+              const { lock: _removed, ...rest } = this.config;
+              void _removed;
+              this.config = rest;
+              this.lockAnswerDraft = '';
+            } else if (lm.id === 'time') {
+              const defaultUnlock = Date.now() + 3_600_000;
+              this.config = {
+                ...this.config,
+                lock: { mode: 'time', unlockAt: currentLock.unlockAt ?? defaultUnlock },
+              };
+            } else {
+              this.config = {
+                ...this.config,
+                lock: {
+                  mode: 'question',
+                  question: currentLock.question ?? '',
+                  answerHash: currentLock.answerHash ?? '',
+                  hint: currentLock.hint ?? '',
+                },
+              };
+            }
+            saveDraft(this.getPayload());
+            this.renderActiveSheet();
+          },
+        }),
+      );
+    }
+
+    let lockDetailEl: HTMLElement | null = null;
+    if (currentLock.mode === 'time') {
+      const unlockTs = currentLock.unlockAt ?? Date.now() + 3_600_000;
+      const dtInput = el('input', {
+        className: 'text-input',
+        type: 'datetime-local',
+        value: toDateTimeLocalValue(unlockTs),
+        ariaLabel: 'Buket açılış tarih ve saati',
+        onInput: (ev) => {
+          const parsed = new Date((ev.target as HTMLInputElement).value).getTime();
+          if (Number.isFinite(parsed)) {
+            this.config = { ...this.config, lock: { mode: 'time', unlockAt: parsed } };
+            saveDraft(this.getPayload());
+          }
+        },
+      });
+      const setPreset = (ms: number): void => {
+        this.config = { ...this.config, lock: { mode: 'time', unlockAt: ms } };
+        saveDraft(this.getPayload());
+        this.renderActiveSheet();
+      };
+      const midnight = new Date();
+      midnight.setHours(24, 0, 0, 0);
+      const tomorrowMorning = new Date();
+      tomorrowMorning.setDate(tomorrowMorning.getDate() + 1);
+      tomorrowMorning.setHours(9, 0, 0, 0);
+
+      lockDetailEl = el('div', { className: 'lock-config-box' }, [
+        el('div', { className: 'inline-row' }, [
+          dtInput,
+          el('button', {
+            className: 'btn btn-ghost btn-sm',
+            type: 'button',
+            text: '+1 saat',
+            onClick: () => setPreset(Date.now() + 3_600_000),
+          }),
+          el('button', {
+            className: 'btn btn-ghost btn-sm',
+            type: 'button',
+            text: 'Gece 00:00',
+            onClick: () => setPreset(midnight.getTime()),
+          }),
+          el('button', {
+            className: 'btn btn-ghost btn-sm',
+            type: 'button',
+            text: 'Yarın 09:00',
+            onClick: () => setPreset(tomorrowMorning.getTime()),
+          }),
+        ]),
+        el('span', {
+          className: 'input-hint',
+          text: 'Alıcı o saate kadar canlı geri sayım görür, vakti gelince buket açılır.',
+        }),
+      ]);
+    } else if (currentLock.mode === 'question') {
+      const lockStatusEl = el('span', { className: 'input-hint' });
+      const syncQuestionLockStatus = (): void => {
+        const lock = this.config.lock;
+        const ready = Boolean(lock?.mode === 'question' && lock.question?.trim() && lock.answerHash);
+        lockStatusEl.className = `input-hint ${ready ? 'is-ok' : ''}`;
+        lockStatusEl.textContent = ready
+          ? 'Gizli soru kilidi aktif (cevap şifreli saklanır, büyük/küçük harf fark etmez).'
+          : 'Hem soru hem cevap girerek sürpriz kilidini etkinleştir.';
+      };
+      const updateQuestionLock = (patch: Partial<BouquetLock>): void => {
+        const prev: BouquetLock =
+          this.config.lock?.mode === 'question' ? this.config.lock : { mode: 'question' };
+        this.config = {
+          ...this.config,
+          lock: { ...prev, ...patch, mode: 'question' },
+        };
+        saveDraft(this.getPayload());
+        syncQuestionLockStatus();
+      };
+      syncQuestionLockStatus();
+
+      const qInput = el('input', {
+        className: 'text-input',
+        type: 'text',
+        value: currentLock.question ?? '',
+        placeholder: 'Soru (örn: İlk kahve içtiğimiz yer?)',
+        maxLength: LIMITS.MAX_LOCK_QUESTION,
+        onInput: (ev) => {
+          const val = (ev.target as HTMLInputElement).value.slice(0, LIMITS.MAX_LOCK_QUESTION);
+          updateQuestionLock({ question: val });
+        },
+      });
+      const aInput = el('input', {
+        className: 'text-input',
+        type: 'text',
+        value: this.lockAnswerDraft,
+        placeholder: currentLock.answerHash ? 'Yeni cevap yaz (mevcut kilitli)' : 'Doğru cevap (örn: Moda)',
+        maxLength: LIMITS.MAX_LOCK_ANSWER,
+        onInput: (ev) => {
+          const val = (ev.target as HTMLInputElement).value.slice(0, LIMITS.MAX_LOCK_ANSWER);
+          this.lockAnswerDraft = val;
+          updateQuestionLock({ answerHash: hashSecretAnswer(val) });
+        },
+      });
+      const hInput = el('input', {
+        className: 'text-input',
+        type: 'text',
+        value: currentLock.hint ?? '',
+        placeholder: 'İpucu (isteğe bağlı)',
+        maxLength: LIMITS.MAX_LOCK_HINT,
+        onInput: (ev) => {
+          const val = (ev.target as HTMLInputElement).value.slice(0, LIMITS.MAX_LOCK_HINT);
+          updateQuestionLock({ hint: val });
+        },
+      });
+      lockDetailEl = el('div', { className: 'lock-config-box' }, [
+        qInput,
+        el('div', { className: 'note-grid' }, [aInput, hInput]),
+        lockStatusEl,
+      ]);
+    }
+
+    const videoLabel = el('span', { text: this.recordingVideo ? 'Video hazırlanıyor...' : 'Story Video' });
+    const videoBtn = el(
+      'button',
+      {
+        className: 'btn btn-ghost btn-sm',
+        type: 'button',
+        disabled: this.recordingVideo,
+        onClick: async () => {
+          if (this.recordingVideo) return;
+          videoBtn.disabled = true;
+          try {
+            await this.exportStoryVideo((pct) => {
+              videoLabel.textContent = `Video %${pct}...`;
+            });
+          } finally {
+            videoBtn.disabled = false;
+            videoLabel.textContent = 'Story Video';
+          }
+        },
+      },
+      [createSvgIcon(ICONS.video, 13), videoLabel],
+    );
+
     this.sheetBodyEl.replaceChildren(
       el('div', { className: 'note-grid' }, [recipientInput, senderInput]),
       el('div', { className: 'field-group' }, [
@@ -1297,26 +1630,34 @@ export class WorkshopView {
           sealStrip,
           this.config.seal.style === 'monogram' ? monogramInput : null,
         ]),
+      ]),
+      el('div', { className: 'tray-row' }, [
         el('div', { className: 'inline-row' }, [
-          el(
-            'button',
-            {
-              className: 'btn btn-ghost btn-sm',
-              type: 'button',
-              onClick: () => this.exportImage('story'),
-            },
-            [createSvgIcon(ICONS.download, 13), '9:16 Story'],
-          ),
-          el(
-            'button',
-            {
-              className: 'btn btn-ghost btn-sm',
-              type: 'button',
-              onClick: () => this.exportImage('square'),
-            },
-            [createSvgIcon(ICONS.download, 13), 'Kare PNG'],
-          ),
+          el('span', { className: 'tray-label', text: 'Kilit' }),
+          lockModeStrip,
         ]),
+      ]),
+      ...(lockDetailEl ? [lockDetailEl] : []),
+      el('div', { className: 'inline-row' }, [
+        videoBtn,
+        el(
+          'button',
+          {
+            className: 'btn btn-ghost btn-sm',
+            type: 'button',
+            onClick: () => this.exportImage('story'),
+          },
+          [createSvgIcon(ICONS.download, 13), '9:16 PNG'],
+        ),
+        el(
+          'button',
+          {
+            className: 'btn btn-ghost btn-sm',
+            type: 'button',
+            onClick: () => this.exportImage('square'),
+          },
+          [createSvgIcon(ICONS.download, 13), 'Kare PNG'],
+        ),
       ]),
     );
   }
@@ -1386,6 +1727,31 @@ export class WorkshopView {
     showToast(format === 'story' ? '9:16 Story PNG indirildi.' : 'Kare PNG indirildi.');
   }
 
+  private async exportStoryVideo(onProgress?: (percent: number) => void): Promise<void> {
+    if (this.recordingVideo) return;
+    this.recordingVideo = true;
+    showToast('9:16 canlı Story videosu hazırlanıyor (~6 sn)...');
+    try {
+      const { blob, extension } = await this.renderer.recordStoryVideo({
+        note: this.note,
+        recipientName: this.recipientName,
+        senderName: this.senderName,
+        onProgress,
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `buki-story.${extension}`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+      showToast(`9:16 Story videosu (.${extension}) indirildi!`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Video kaydedilemedi; PNG indirebilirsin.');
+    } finally {
+      this.recordingVideo = false;
+    }
+  }
+
   private async handleShare(): Promise<void> {
     const now = Date.now();
     if (now - this.lastShareAt < 1200) return;
@@ -1394,6 +1760,15 @@ export class WorkshopView {
     if (this.config.musicLink && !parseMusicLink(this.config.musicLink)) {
       this.setActiveSheet('atmosphere');
       showToast('Geçerli bir YouTube veya Spotify parça linki gir ya da alanı boş bırak.');
+      return;
+    }
+
+    if (
+      this.config.lock?.mode === 'question' &&
+      (!this.config.lock.question?.trim() || !this.config.lock.answerHash)
+    ) {
+      this.setActiveSheet('note');
+      showToast('Gizli soru kilidi için hem soru hem cevap gir ya da Kilitsiz seç.');
       return;
     }
 
@@ -1406,11 +1781,18 @@ export class WorkshopView {
         recipientName: this.recipientName,
         onOpenSurprise: () => this.options.onOpenUrl(result.url),
         onExportImage: (fmt) => this.exportImage(fmt),
+        onExportVideo: (onProg) => this.exportStoryVideo(onProg),
       });
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Buket paylaşılırken bir hata oluştu.');
     }
   }
+}
+
+function toDateTimeLocalValue(ms: number): string {
+  const d = new Date(ms);
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 function loadDraft(): BouquetPayload {

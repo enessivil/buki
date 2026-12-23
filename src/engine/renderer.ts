@@ -48,6 +48,20 @@ export interface ExportPosterOptions {
   floriographyHeadline: string;
 }
 
+export interface RecordStoryVideoOptions {
+  note: string;
+  recipientName: string;
+  senderName: string;
+  floriographyHeadline?: string;
+  durationMs?: number;
+  onProgress?: (percent: number) => void;
+}
+
+export interface RecordedVideoResult {
+  blob: Blob;
+  extension: 'mp4' | 'webm';
+}
+
 export class BouquetRenderer {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
@@ -244,6 +258,196 @@ export class BouquetRenderer {
     this.atmosphere.emitBurst(cx, cy, this.config.ribbonColor, this.config.theme, 26);
     this.atmosphere.emitBurst(cx - 55, cy - 30, 'gold', this.config.theme, 16);
     this.atmosphere.emitBurst(cx + 55, cy - 20, 'ivory', this.config.theme, 16);
+  }
+
+  /**
+   * Multi-wave poetic "Dilek Tut" wish shower: cascades golden stars, hearts, and a soft breeze
+   * sweeping across every bloom on the stage.
+   */
+  public emitWishShower(): void {
+    const cx = this.width * 0.5;
+    const cy = this.height * getBouquetVerticalAnchor(this.width, this.height);
+    const spread = Math.min(this.width, this.height) * 0.24;
+    this.atmosphere.addPointerGust(0.32, -0.16);
+    const waves: Array<{ delay: number; dx: number; dy: number; color: ColorKey; count: number }> = [
+      { delay: 0, dx: 0, dy: -spread * 0.2, color: 'gold', count: 24 },
+      { delay: 180, dx: -spread * 0.65, dy: -spread * 0.45, color: 'blush', count: 18 },
+      { delay: 360, dx: spread * 0.65, dy: -spread * 0.35, color: 'ivory', count: 18 },
+      { delay: 560, dx: 0, dy: -spread * 0.6, color: this.config.ribbonColor, count: 26 },
+    ];
+    for (const w of waves) {
+      window.setTimeout(() => {
+        this.atmosphere.addPointerGust(0.14, -0.06);
+        this.atmosphere.emitBurst(cx + w.dx, cy + w.dy, w.color, this.config.theme, w.count);
+      }, w.delay);
+    }
+  }
+
+  /**
+   * Records a 100% client-side 9:16 vertical animated Story/Reels video (~5.6s)
+   * using Canvas captureStream + MediaRecorder (0 server cost, works offline).
+   */
+  public async recordStoryVideo(options: RecordStoryVideoOptions): Promise<RecordedVideoResult> {
+    if (typeof MediaRecorder === 'undefined') {
+      throw new Error('Bu tarayıcı video kaydını desteklemiyor; PNG Story indirebilirsin.');
+    }
+
+    const outW = 720;
+    const outH = 1280;
+    const offscreen = document.createElement('canvas');
+    offscreen.width = outW;
+    offscreen.height = outH;
+    const octx = offscreen.getContext('2d');
+    if (!octx || typeof offscreen.captureStream !== 'function') {
+      throw new Error('Tarayıcında canlı tuval video kaydı kullanılamıyor.');
+    }
+
+    const mimeCandidates: Array<{ mime: string; ext: 'mp4' | 'webm' }> = [
+      { mime: 'video/mp4;codecs=avc1.42E01E', ext: 'mp4' },
+      { mime: 'video/mp4', ext: 'mp4' },
+      { mime: 'video/webm;codecs=vp9', ext: 'webm' },
+      { mime: 'video/webm;codecs=vp8', ext: 'webm' },
+      { mime: 'video/webm', ext: 'webm' },
+    ];
+    const picked = mimeCandidates.find((c) => MediaRecorder.isTypeSupported(c.mime));
+    if (!picked) {
+      throw new Error('Uygun video kodlayıcı bulunamadı; PNG Story indirebilirsin.');
+    }
+
+    const stream = offscreen.captureStream(30);
+    const recorder = new MediaRecorder(stream, {
+      mimeType: picked.mime,
+      videoBitsPerSecond: 3_600_000,
+    });
+    const chunks: Blob[] = [];
+    recorder.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+    };
+
+    const donePromise = new Promise<RecordedVideoResult>((resolve, reject) => {
+      recorder.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        if (chunks.length === 0) {
+          reject(new Error('Video verisi oluşturulamadı.'));
+          return;
+        }
+        resolve({ blob: new Blob(chunks, { type: picked.mime }), extension: picked.ext });
+      };
+      recorder.onerror = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        reject(new Error('Video kaydedilirken beklenmedik bir hata oluştu.'));
+      };
+    });
+
+    const durationMs = clamp(options.durationMs ?? 5600, 3500, 8000);
+    const theme = THEME_MAP[this.config.theme];
+    const videoAtmosphere = new AtmosphereField();
+    videoAtmosphere.rebuild(this.config.particles, this.config.theme);
+
+    const startYaw = this.camera.yaw - 0.35;
+    recorder.start(250);
+
+    const startedAt = performance.now();
+    let prevTs = startedAt;
+    let burstFired = false;
+
+    const renderStep = (now: number): void => {
+      const elapsedMs = now - startedAt;
+      const progress = clamp(elapsedMs / durationMs, 0, 1);
+      const dt = clamp((now - prevTs) / 1000, 0.008, 0.06);
+      prevTs = now;
+
+      // Smooth 0 -> 1 botanical bloom during first 58% of the video
+      const growth = clamp(progress / 0.58, 0, 1);
+      const drawReveal = smoothstep(0.42, 0.8, progress);
+      const videoTime = elapsedMs / 1000;
+
+      if (!burstFired && progress > 0.56) {
+        burstFired = true;
+        videoAtmosphere.emitBurst(outW * 0.5, outH * 0.42, this.config.ribbonColor, this.config.theme, 24);
+        videoAtmosphere.emitBurst(outW * 0.5, outH * 0.36, 'gold', this.config.theme, 16);
+      }
+
+      const videoCam: Camera3D = {
+        ...this.camera,
+        yaw: startYaw + progress * 0.95,
+        pitch: -0.09 + Math.sin(progress * Math.PI) * 0.06,
+        distance: 3.65,
+        zoom: 0.92 + Math.sin(progress * Math.PI * 0.5) * 0.08,
+        centerY: -0.1,
+      };
+
+      this.renderFrameToContext(octx, outW, outH, videoCam, growth, drawReveal, videoTime, 1);
+      videoAtmosphere.stepAndDraw(octx, outW, outH, dt, videoTime, this.config.theme, false);
+
+      // Smooth editorial typography scrim fading in once bouquet blooms
+      const textFade = smoothstep(0.45, 0.72, progress);
+      if (textFade > 0.01) {
+        octx.save();
+        const scrimH = 420;
+        const scrimGrad = octx.createLinearGradient(0, outH - scrimH, 0, outH);
+        scrimGrad.addColorStop(0, 'rgba(0,0,0,0)');
+        scrimGrad.addColorStop(
+          0.55,
+          theme.isLight
+            ? `rgba(244, 235, 222, ${(0.84 * textFade).toFixed(3)})`
+            : `rgba(10, 14, 28, ${(0.8 * textFade).toFixed(3)})`,
+        );
+        scrimGrad.addColorStop(
+          1,
+          theme.isLight
+            ? `rgba(239, 228, 212, ${(0.96 * textFade).toFixed(3)})`
+            : `rgba(10, 14, 28, ${(0.95 * textFade).toFixed(3)})`,
+        );
+        octx.fillStyle = scrimGrad;
+        octx.fillRect(0, outH - scrimH, outW, scrimH);
+
+        octx.textAlign = 'center';
+        octx.fillStyle = theme.inkText;
+        octx.globalAlpha = 0.76 * textFade;
+        octx.font = '600 18px "Plus Jakarta Sans", sans-serif';
+        const heading = options.recipientName
+          ? `${options.recipientName.toLocaleUpperCase('tr-TR')} İÇİN`
+          : 'SANA SOLMAYAN BİR DEMET';
+        octx.fillText(heading, outW * 0.5, 86);
+
+        octx.globalAlpha = 0.96 * textFade;
+        octx.font = '600 29px "Sour Gummy", "Plus Jakarta Sans", sans-serif';
+        const displayNote =
+          options.note || 'Kelimeler yetmediğinde, hiç solmayan çiçekler konuşur.';
+        const lines = wrapCanvasText(octx, displayNote, outW - 110, 3);
+        const noteStart = outH - 270;
+        lines.forEach((line, idx) => {
+          octx.fillText(line, outW * 0.5, noteStart + idx * 38);
+        });
+
+        if (options.senderName) {
+          octx.globalAlpha = 0.82 * textFade;
+          octx.font = '600 20px "Plus Jakarta Sans", sans-serif';
+          octx.fillText(`— ${options.senderName}`, outW * 0.5, noteStart + lines.length * 38 + 20);
+        }
+
+        octx.globalAlpha = 0.56 * textFade;
+        octx.font = '600 14px "Plus Jakarta Sans", sans-serif';
+        octx.fillText(
+          `BUKİ  ·  ${this.config.flowers.length} DİJİTAL ÇİÇEK  ·  0 ÇİÇEK KOPARILDI`,
+          outW * 0.5,
+          outH - 46,
+        );
+        octx.restore();
+      }
+
+      options.onProgress?.(Math.round(progress * 100));
+
+      if (progress < 1) {
+        window.requestAnimationFrame(renderStep);
+      } else if (recorder.state !== 'inactive') {
+        recorder.stop();
+      }
+    };
+
+    window.requestAnimationFrame(renderStep);
+    return donePromise;
   }
 
   public destroy(): void {

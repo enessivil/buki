@@ -1,7 +1,8 @@
 import { ProceduralAudioEngine } from '../audio/synth';
 import { BouquetRenderer } from '../engine/renderer';
 import type { BouquetPayload, SealConfig } from '../shared/types';
-import { parseMusicLink } from '../shared/validation';
+import { parseMusicLink, verifySecretAnswer } from '../shared/validation';
+import { createReplyBouquetPayload } from '../shared/wizard';
 import {
   buildColorfulText,
   createLiquidOrb,
@@ -20,6 +21,7 @@ export interface SurpriseViewOptions {
   initialLoves?: number;
   isPreview?: boolean;
   onBackToWorkshop: () => void;
+  onReplyBouquet?: (replyPayload: BouquetPayload) => void;
   onSendLove?: (id: string) => Promise<number | null>;
 }
 
@@ -32,8 +34,10 @@ export class SurpriseView {
   private hasLoved = false;
   private noteCollapsed = false;
   private lastExportAt = 0;
+  private recordingVideo = false;
   private playerHideTimer: number | null = null;
   private playerExpandRaf: number | null = null;
+  private countdownTimer: number | null = null;
 
   constructor(options: SurpriseViewOptions) {
     const { container, payload, bouquetId, initialLoves = 0, isPreview = false } = options;
@@ -60,22 +64,27 @@ export class SurpriseView {
     const parsedMusic = parseMusicLink(payload.config.musicLink);
 
     // Top controls bar
-    const muteBtn = el(
-      'button',
-      {
-        className: 'btn btn-sm',
-        type: 'button',
-        onClick: () => {
-          const nextMuted = !this.audio.isMuted();
-          this.audio.setMuted(nextMuted);
-          muteBtn.replaceChildren(
-            createSvgIcon(nextMuted ? ICONS.mute : ICONS.volume, 14),
-            nextMuted ? 'Sesi Aç' : 'Sessize Al',
-          );
-        },
+    const muteBtn = el('button', {
+      className: 'btn btn-ghost btn-sm surprise-icon-btn',
+      type: 'button',
+      title: 'Sessize Al',
+      ariaLabel: 'Sessize Al',
+      onClick: () => {
+        const nextMuted = !this.audio.isMuted();
+        this.audio.setMuted(nextMuted);
+        updateMuteButton(nextMuted);
       },
-      [createSvgIcon(ICONS.volume, 14), 'Sessize Al'],
-    );
+    });
+    const updateMuteButton = (muted: boolean): void => {
+      const label = muted ? 'Sesi Aç' : 'Sessize Al';
+      muteBtn.title = label;
+      muteBtn.setAttribute('aria-label', label);
+      muteBtn.replaceChildren(
+        createSvgIcon(muted ? ICONS.mute : ICONS.volume, 14),
+        el('span', { className: 'surprise-btn-label', text: label }),
+      );
+    };
+    updateMuteButton(false);
 
     const downloadPoster = (format: 'story' | 'square'): void => {
       const now = Date.now();
@@ -96,6 +105,50 @@ export class SurpriseView {
       showToast(format === 'story' ? '9:16 Story hatıra kartı indirildi!' : 'Kare hatıra kartı indirildi!');
     };
 
+    const videoLabel = el('span', { className: 'surprise-btn-label', text: 'Story Video' });
+    const videoBtn = el(
+      'button',
+      {
+        className: 'btn btn-ghost btn-sm surprise-icon-btn',
+        type: 'button',
+        title: '9:16 Story Videosu indir',
+        ariaLabel: '9:16 Story Videosu indir',
+        onClick: async () => {
+          if (this.recordingVideo) return;
+          this.recordingVideo = true;
+          videoBtn.disabled = true;
+          videoBtn.classList.add('is-recording');
+          videoLabel.textContent = '%0';
+          showToast('9:16 canlı Story videosu hazırlanıyor (~6 sn)...');
+          try {
+            const { blob, extension } = await this.renderer.recordStoryVideo({
+              note: payload.note,
+              recipientName: payload.recipientName,
+              senderName: payload.senderName,
+              onProgress: (pct) => {
+                videoLabel.textContent = `%${pct}`;
+              },
+            });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `buki-hatira-story.${extension}`;
+            a.click();
+            window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+            showToast(`9:16 Story videosu (.${extension}) indirildi!`);
+          } catch (err) {
+            showToast(err instanceof Error ? err.message : 'Video kaydedilemedi; PNG indirebilirsin.');
+          } finally {
+            this.recordingVideo = false;
+            videoBtn.disabled = false;
+            videoBtn.classList.remove('is-recording');
+            videoLabel.textContent = 'Story Video';
+          }
+        },
+      },
+      [createSvgIcon(ICONS.video, 14), videoLabel],
+    );
+
     const brandWordmark = el('span', { className: 'brand-title' });
     brandWordmark.appendChild(buildColorfulText('Buki', 'letters'));
 
@@ -106,28 +159,39 @@ export class SurpriseView {
         el(
           'button',
           {
-            className: 'btn btn-ghost btn-sm',
+            className: 'btn btn-ghost btn-sm surprise-icon-btn',
             type: 'button',
+            title: 'Tekrar büyüt',
+            ariaLabel: 'Tekrar büyüt',
             onClick: () => {
               this.renderer.replayGrowth(0.32);
               showToast('Buket yeniden filizleniyor...');
             },
           },
-          [createSvgIcon(ICONS.refresh, 14), 'Tekrar büyüt'],
+          [
+            createSvgIcon(ICONS.refresh, 14),
+            el('span', { className: 'surprise-btn-label', text: 'Tekrar büyüt' }),
+          ],
         ),
+        videoBtn,
         el(
           'button',
           {
-            className: 'btn btn-ghost btn-sm',
+            className: 'btn btn-ghost btn-sm surprise-icon-btn',
             type: 'button',
+            title: '9:16 Story PNG indir',
+            ariaLabel: '9:16 Story PNG indir',
             onClick: () => downloadPoster('story'),
           },
-          [createSvgIcon(ICONS.download, 14), 'Story indir'],
+          [
+            createSvgIcon(ICONS.download, 14),
+            el('span', { className: 'surprise-btn-label', text: 'Story PNG' }),
+          ],
         ),
         el(
           'button',
           {
-            className: 'btn btn-sm btn-primary',
+            className: 'btn btn-sm btn-primary surprise-back-btn',
             type: 'button',
             onClick: () => options.onBackToWorkshop(),
           },
@@ -138,7 +202,7 @@ export class SurpriseView {
 
     // Interactive "Water / Love the Bouquet" button
     const loveLabel = el('span', {
-      text: this.loves > 0 ? `Çiçeklere Su Ver (${this.loves})` : 'Çiçeklere Su Ver',
+      text: this.loves > 0 ? `Su Ver (${this.loves})` : 'Su Ver',
     });
     const loveBtn = el(
       'button',
@@ -151,12 +215,12 @@ export class SurpriseView {
           if (!this.hasLoved) {
             this.hasLoved = true;
             this.loves += 1;
-            loveLabel.textContent = `Can Suyu Verildi (${this.loves})`;
+            loveLabel.textContent = `Can Suyu (${this.loves})`;
             if (bouquetId && options.onSendLove) {
               const serverCount = await options.onSendLove(bouquetId);
               if (serverCount !== null) {
                 this.loves = serverCount;
-                loveLabel.textContent = `Can Suyu Verildi (${this.loves})`;
+                loveLabel.textContent = `Can Suyu (${this.loves})`;
               }
             }
           }
@@ -165,6 +229,38 @@ export class SurpriseView {
       },
       [createSvgIcon(ICONS.heart, 14), loveLabel],
     );
+
+    // Interactive "Dilek Tut" wish shower + ascending harp glissando
+    const wishBtn = el(
+      'button',
+      {
+        className: 'btn btn-sm',
+        type: 'button',
+        onClick: () => {
+          this.renderer.emitWishShower();
+          this.audio.playWishGlissando();
+          showToast('Dileğin yıldızlara ve yapraklara karıştı...');
+        },
+      },
+      [createSvgIcon(ICONS.sparkle, 14), 'Dilek Tut'],
+    );
+
+    // Viral Reply Bouquet button for recipients
+    const replyBtn =
+      !isPreview && options.onReplyBouquet
+        ? el(
+            'button',
+            {
+              className: 'btn btn-sm btn-primary',
+              type: 'button',
+              onClick: () => {
+                this.audio.stop();
+                options.onReplyBouquet?.(createReplyBouquetPayload(payload));
+              },
+            },
+            [createLiquidOrb(ICONS.reply, 12), 'Karşılık gönder'],
+          )
+        : null;
 
     // Optional external YouTube / Spotify minimalist card (strict click-to-load consent)
     let musicCard: HTMLElement | null = null;
@@ -189,9 +285,8 @@ export class SurpriseView {
                 window.clearTimeout(this.playerHideTimer);
                 this.playerHideTimer = null;
               }
-              // Automatically mute procedural synth so tracks never clash
               this.audio.setMuted(true);
-              muteBtn.replaceChildren(createSvgIcon(ICONS.mute, 14), 'Sesi Aç');
+              updateMuteButton(true);
               if (frameHolder.childElementCount === 0) {
                 const iframe = document.createElement('iframe');
                 iframe.className = 'music-embed-frame';
@@ -285,7 +380,7 @@ export class SurpriseView {
           className: 'note-sender',
           text: payload.senderName ? `— ${payload.senderName}` : '— Sana özel hazırlandı',
         }),
-        loveBtn,
+        el('div', { className: 'inline-row' }, [loveBtn, wishBtn, replyBtn]),
       ]),
       musicCard,
       el('div', {
@@ -352,7 +447,7 @@ export class SurpriseView {
     shell.style.opacity = '0';
     shell.style.transition = 'opacity var(--dur-reveal) var(--ease-out) 180ms';
 
-    // Stage 1: Sealed Wax Envelope Curtain with multicolor Sour Gummy headline
+    // Stage 1: Sealed Wax Envelope Curtain (supports optional Countdown or Secret Question Lock!)
     const sealBadge = renderWaxSeal(payload.config.seal);
     const envelopeTitleText = payload.recipientName
       ? `${payload.recipientName}, sana bir demet sürpriz var...`
@@ -364,32 +459,153 @@ export class SurpriseView {
       ? `${payload.senderName} senin için doğaya zarar vermeden, hiç solmayan bir buket hazırladı.`
       : 'Senin için doğaya zarar vermeden, nokta ve çizgilerden filizlenen bir buket hazırlandı.';
 
+    const unlockAndOpen = (): void => {
+      if (this.countdownTimer !== null) {
+        window.clearInterval(this.countdownTimer);
+        this.countdownTimer = null;
+      }
+      const ring = el('div', { className: 'seal-shockwave' });
+      document.body.appendChild(ring);
+      window.setTimeout(() => ring.remove(), 900);
+
+      curtain.classList.add('is-opening');
+      shell.style.opacity = '1';
+      void this.audio.start(payload.config.musicPreset);
+      this.renderer.replayGrowth(0.32);
+      window.setTimeout(() => {
+        this.renderer.emitCelebrationBurst();
+      }, 520);
+      window.setTimeout(() => {
+        curtain.remove();
+      }, 560);
+    };
+
+    const lock = payload.config.lock;
+    const isTimeLocked =
+      lock?.mode === 'time' && typeof lock.unlockAt === 'number' && lock.unlockAt > Date.now();
+    const isQuestionLocked =
+      lock?.mode === 'question' && Boolean(lock.question) && Boolean(lock.answerHash);
+
+    const openBtnLabel = el('span', {
+      text: isTimeLocked ? 'Açılış zamanı bekleniyor' : isQuestionLocked ? 'Kilidi aç ve gör' : 'Buketi aç',
+    });
     const openBtn = el(
       'button',
       {
         className: 'btn btn-primary envelope-cta',
         type: 'button',
+        disabled: isTimeLocked,
         onClick: () => {
-          // Cinematic expanding shockwave ring
-          const ring = el('div', { className: 'seal-shockwave' });
-          document.body.appendChild(ring);
-          window.setTimeout(() => ring.remove(), 900);
-
-          curtain.classList.add('is-opening');
-          shell.style.opacity = '1';
-          // Solves mobile autoplay restrictions immediately on tap
-          void this.audio.start(payload.config.musicPreset);
-          this.renderer.replayGrowth(0.32);
-          window.setTimeout(() => {
-            this.renderer.emitCelebrationBurst();
-          }, 520);
-          window.setTimeout(() => {
-            curtain.remove();
-          }, 560);
+          if (isQuestionLocked && lock?.answerHash && answerInputEl) {
+            if (!verifySecretAnswer(answerInputEl.value, lock.answerHash)) {
+              answerInputEl.classList.remove('is-shake');
+              window.requestAnimationFrame(() => answerInputEl?.classList.add('is-shake'));
+              showToast('Hımm, tam o değil gibi — bir daha dene!');
+              return;
+            }
+          }
+          unlockAndOpen();
         },
       },
-      [createLiquidOrb(undefined, 17), 'Buketi aç'],
+      [createLiquidOrb(isTimeLocked || isQuestionLocked ? ICONS.lock : undefined, 17), openBtnLabel],
     );
+
+    let lockWidget: HTMLElement | null = null;
+    let answerInputEl: HTMLInputElement | null = null;
+
+    if (isTimeLocked && lock?.unlockAt) {
+      const unlockTs = lock.unlockAt;
+      const daysVal = el('strong', { text: '00' });
+      const hoursVal = el('strong', { text: '00' });
+      const minsVal = el('strong', { text: '00' });
+      const secsVal = el('strong', { text: '00' });
+
+      const updateTimer = (): void => {
+        const diff = Math.max(0, unlockTs - Date.now());
+        if (diff <= 0) {
+          daysVal.textContent = '00';
+          hoursVal.textContent = '00';
+          minsVal.textContent = '00';
+          secsVal.textContent = '00';
+          openBtn.disabled = false;
+          openBtnLabel.textContent = 'Buketi aç';
+          if (this.countdownTimer !== null) {
+            window.clearInterval(this.countdownTimer);
+            this.countdownTimer = null;
+          }
+          return;
+        }
+        const totalSec = Math.floor(diff / 1000);
+        const d = Math.floor(totalSec / 86400);
+        const h = Math.floor((totalSec % 86400) / 3600);
+        const m = Math.floor((totalSec % 3600) / 60);
+        const s = totalSec % 60;
+        daysVal.textContent = String(d).padStart(2, '0');
+        hoursVal.textContent = String(h).padStart(2, '0');
+        minsVal.textContent = String(m).padStart(2, '0');
+        secsVal.textContent = String(s).padStart(2, '0');
+      };
+
+      updateTimer();
+      this.countdownTimer = window.setInterval(updateTimer, 1000);
+
+      lockWidget = el('div', { className: 'lock-box' }, [
+        el('span', { className: 'lock-kicker', text: 'Zaman kapsülü kilitli' }),
+        el('div', { className: 'countdown-grid' }, [
+          el('div', { className: 'countdown-cell' }, [daysVal, el('span', { text: 'gün' })]),
+          el('div', { className: 'countdown-cell' }, [hoursVal, el('span', { text: 'saat' })]),
+          el('div', { className: 'countdown-cell' }, [minsVal, el('span', { text: 'dk' })]),
+          el('div', { className: 'countdown-cell' }, [secsVal, el('span', { text: 'sn' })]),
+        ]),
+      ]);
+    } else if (isQuestionLocked && lock?.question) {
+      answerInputEl = el('input', {
+        className: 'text-input lock-answer-input',
+        type: 'text',
+        placeholder: 'Cevabını buraya yaz...',
+        ariaLabel: 'Gizli soru cevabı',
+      });
+      answerInputEl.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          openBtn.click();
+        }
+      });
+
+      const hintTextEl = lock.hint
+        ? el('span', { className: 'input-hint lock-hint-hidden', text: `İpucu: ${lock.hint}` })
+        : null;
+      const hintToggleBtn =
+        lock.hint && hintTextEl
+          ? el('button', {
+              className: 'btn btn-ghost btn-sm',
+              type: 'button',
+              text: 'İpucunu göster',
+              onClick: () => {
+                hintTextEl.classList.remove('lock-hint-hidden');
+                hintToggleBtn?.remove();
+              },
+            })
+          : null;
+
+      lockWidget = el('div', { className: 'lock-box' }, [
+        el('span', { className: 'lock-kicker', text: 'Sürprizi açmak için gizli soru' }),
+        el('div', { className: 'lock-question', text: lock.question }),
+        answerInputEl,
+        hintToggleBtn,
+        hintTextEl,
+      ]);
+    }
+
+    const previewBypassBtn =
+      isPreview && (isTimeLocked || isQuestionLocked)
+        ? el('button', {
+            className: 'btn btn-ghost btn-sm',
+            type: 'button',
+            text: 'Önizlemede kilidi atla',
+            onClick: unlockAndOpen,
+          })
+        : null;
 
     const curtain = el('div', { className: 'seal-curtain' }, [
       el('div', { className: 'envelope-card glass-panel' }, [
@@ -397,10 +613,12 @@ export class SurpriseView {
         sealBadge,
         envelopeTitleEl,
         el('p', { className: 'envelope-sub', text: envelopeSub }),
+        lockWidget,
         openBtn,
+        previewBypassBtn,
         el('span', {
           className: 'input-hint',
-          text: 'Açıldıktan sonra buketi döndürebilir, dokunarak tını çıkarabilirsin.',
+          text: 'Açıldıktan sonra buketi döndürebilir, yakınlaştırabilir, dokunarak tını çıkarabilirsin.',
         }),
       ]),
     ]);
@@ -412,6 +630,7 @@ export class SurpriseView {
   public destroy(): void {
     if (this.playerHideTimer !== null) window.clearTimeout(this.playerHideTimer);
     if (this.playerExpandRaf !== null) window.cancelAnimationFrame(this.playerExpandRaf);
+    if (this.countdownTimer !== null) window.clearInterval(this.countdownTimer);
     this.audio.destroy();
     this.renderer.destroy();
     this.root.remove();

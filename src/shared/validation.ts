@@ -15,6 +15,7 @@ import type {
   BouquetCharm,
   BouquetConfig,
   BouquetLabel,
+  BouquetLock,
   BouquetPayload,
   CharmKind,
   ColorKey,
@@ -22,6 +23,7 @@ import type {
   FlowerSpecies,
   FlowerStem,
   LabelFont,
+  LockMode,
   MusicPresetId,
   ParsedMusicLink,
   ParticleEffect,
@@ -43,9 +45,48 @@ const VALID_FONTS = new Set<string>(LABEL_FONT_CATALOG.map((item) => item.id));
 const YOUTUBE_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 const SPOTIFY_TRACK_RE = /^[A-Za-z0-9]{22}$/;
 const BOUQUET_ID_RE = /^[A-Za-z0-9_-]{6,16}$/;
+const ANSWER_HASH_RE = /^[0-9a-f]{16}$/;
 
 export function isValidBouquetId(id: string): boolean {
   return BOUQUET_ID_RE.test(id);
+}
+
+/**
+ * Normalizes Turkish secret-question answers forgivingly (case-insensitive tr-TR,
+ * collapsed whitespace, strips trailing punctuation) so small typos don't lock out recipients.
+ */
+export function normalizeSecretAnswer(raw: string): string {
+  return raw
+    .trim()
+    .toLocaleLowerCase('tr-TR')
+    .replace(/[^\p{L}\p{N}\s]/gu, '')
+    .replace(/\s+/g, ' ')
+    .slice(0, LIMITS.MAX_LOCK_ANSWER);
+}
+
+/**
+ * Deterministic 64-bit dual-lane FNV-1a salted digest so secret answers are never stored
+ * in raw plaintext inside shared URL hashes or D1 configs.
+ */
+export function hashSecretAnswer(raw: string): string {
+  const norm = normalizeSecretAnswer(raw);
+  if (!norm) return '';
+  let h1 = 0x811c9dc5;
+  let h2 = 0x050c5d1f;
+  const salted = `buki::lock::${norm}`;
+  for (let i = 0; i < salted.length; i++) {
+    const ch = salted.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193) >>> 0;
+    h2 ^= ch ^ ((i * 31) & 0xff);
+    h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
+  }
+  return `${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`;
+}
+
+export function verifySecretAnswer(attempt: string, expectedHash: string): boolean {
+  if (!ANSWER_HASH_RE.test(expectedHash)) return false;
+  return hashSecretAnswer(attempt) === expectedHash;
 }
 
 /**
@@ -216,6 +257,35 @@ export function validateBouquetPayload(raw: unknown): ValidationResult {
       : 'heart';
   const sealMonogram = sanitizeMonogram(rawSeal.monogram);
 
+  let lock: BouquetLock | undefined;
+  if (cfg.lock && typeof cfg.lock === 'object') {
+    const rawLock = cfg.lock as Record<string, unknown>;
+    const mode: LockMode =
+      rawLock.mode === 'time' || rawLock.mode === 'question' ? rawLock.mode : 'none';
+    if (mode === 'time') {
+      const ts = Number(rawLock.unlockAt);
+      // Accept valid epoch ms between year 2020 and 2100
+      if (Number.isFinite(ts) && ts >= 1_577_836_800_000 && ts <= 4_102_444_800_000) {
+        lock = { mode: 'time', unlockAt: Math.round(ts) };
+      }
+    } else if (mode === 'question') {
+      const question = sanitizeText(rawLock.question, LIMITS.MAX_LOCK_QUESTION, false);
+      const answerHash =
+        typeof rawLock.answerHash === 'string' && ANSWER_HASH_RE.test(rawLock.answerHash)
+          ? rawLock.answerHash
+          : '';
+      const hint = sanitizeText(rawLock.hint, LIMITS.MAX_LOCK_HINT, false);
+      if (question && answerHash) {
+        lock = {
+          mode: 'question',
+          question,
+          answerHash,
+          ...(hint ? { hint } : {}),
+        };
+      }
+    }
+  }
+
   const drawings: DrawingStroke[] = [];
   if (Array.isArray(cfg.drawings)) {
     for (const s of cfg.drawings.slice(0, LIMITS.MAX_STROKES)) {
@@ -307,6 +377,7 @@ export function validateBouquetPayload(raw: unknown): ValidationResult {
       style: sealStyle,
       monogram: sealMonogram,
     },
+    ...(lock ? { lock } : {}),
     drawings,
     charms,
     labels,

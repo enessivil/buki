@@ -38,6 +38,12 @@ function mountWorkshop(initialPayload?: BouquetPayload): void {
   });
 }
 
+function mountReplyWorkshop(replyPayload: BouquetPayload): void {
+  cachedWorkshopPayload = replyPayload;
+  window.history.pushState({}, '', APP_HOME);
+  mountWorkshop(replyPayload);
+}
+
 function mountPreviewSurprise(payload: BouquetPayload): void {
   activeView?.destroy();
   activeView = new SurpriseView({
@@ -100,6 +106,7 @@ async function resolveAndMount(): Promise<void> {
         window.history.pushState({}, '', APP_HOME);
         mountWorkshop();
       },
+      onReplyBouquet: (replyPayload) => mountReplyWorkshop(replyPayload),
     });
     return;
   }
@@ -132,11 +139,19 @@ async function resolveAndMount(): Promise<void> {
       window.history.pushState({}, '', APP_HOME);
       mountWorkshop();
     },
+    onReplyBouquet: (replyPayload) => mountReplyWorkshop(replyPayload),
   });
 }
 
 initLiquidSpecularTracking();
 window.addEventListener('popstate', () => void resolveAndMount());
 window.addEventListener('hashchange', () => void resolveAndMount());
+
+// Register lightweight network-first PWA service worker in production
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register(`${APP_HOME}sw.js`).catch(() => {});
+  });
+}
 
 void resolveAndMount();

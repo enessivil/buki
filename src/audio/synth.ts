@@ -100,6 +100,31 @@ export class ProceduralAudioEngine {
     this.triggerVoice(midiToFreq(midi), ctx.currentTime + 0.005, 1.4, 0.12, 'sine', 2400);
   }
 
+  /**
+   * Plays an enchanting ascending pentatonic harp glissando for the recipient's "Dilek Tut" moment.
+   */
+  public playWishGlissando(): void {
+    if (this.muted) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') {
+      void ctx.resume().catch(() => {});
+    }
+
+    const notes = [72, 74, 76, 79, 81, 84, 88, 91];
+    const base = ctx.currentTime + 0.02;
+    notes.forEach((midi, idx) => {
+      this.triggerVoice(
+        midiToFreq(midi),
+        base + idx * 0.075,
+        2.1,
+        0.095 - idx * 0.004,
+        'sine',
+        3200,
+      );
+    });
+  }
+
   public destroy(): void {
     this.stop();
     if (this.ctx) {

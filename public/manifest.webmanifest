@@ -1,0 +1,26 @@
+{
+  "name": "Buki — Solmayan 3B Dijital Çiçek Atölyesi",
+  "short_name": "Buki",
+  "description": "0 çiçek kopararak, nokta ve çizgilerden canlı filizlenen 3B dijital buketler hazırla ve sürpriz linkle paylaş.",
+  "lang": "tr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0e1324",
+  "theme_color": "#0e1324",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

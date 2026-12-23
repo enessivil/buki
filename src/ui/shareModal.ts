@@ -6,10 +6,11 @@ export interface ShareModalOptions {
   recipientName: string;
   onOpenSurprise: () => void;
   onExportImage: (format: 'story' | 'square') => void;
+  onExportVideo?: (onProgress: (percent: number) => void) => Promise<void>;
 }
 
 export function openShareModal(options: ShareModalOptions): void {
-  const { result, recipientName, onOpenSurprise, onExportImage } = options;
+  const { result, recipientName, onOpenSurprise, onExportImage, onExportVideo } = options;
 
   let closing = false;
   const onKeyDown = (ev: KeyboardEvent): void => {
@@ -59,6 +60,33 @@ export function openShareModal(options: ShareModalOptions): void {
         : 'Hızlı Gizli Link · Veriler Yalnızca Linke Gömülü (0 Sunucu)',
   });
 
+  const videoBtnLabel = el('span', { text: '9:16 Story Video' });
+  let videoBtn: HTMLButtonElement | null = null;
+  if (onExportVideo) {
+    const btn = el(
+      'button',
+      {
+        className: 'btn btn-sm',
+        type: 'button',
+        onClick: async () => {
+          if (btn.disabled) return;
+          btn.disabled = true;
+          videoBtnLabel.textContent = 'Video %0...';
+          try {
+            await onExportVideo((pct) => {
+              videoBtnLabel.textContent = `Video %${pct}...`;
+            });
+          } finally {
+            btn.disabled = false;
+            videoBtnLabel.textContent = '9:16 Story Video';
+          }
+        },
+      },
+      [createSvgIcon(ICONS.video, 14), videoBtnLabel],
+    );
+    videoBtn = btn;
+  }
+
   const titleEl = el('h2', { className: 'envelope-title' });
   titleEl.appendChild(buildColorfulText('Buket Sarıldı ve Mühürlendi!', 'words'));
 
@@ -91,6 +119,7 @@ export function openShareModal(options: ShareModalOptions): void {
       ),
     ]),
     el('div', { className: 'inline-row' }, [
+      videoBtn,
       el(
         'button',
         {

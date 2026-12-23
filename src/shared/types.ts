@@ -37,6 +37,20 @@ export type CharmKind = 'heart' | 'butterfly' | 'star' | 'moon' | 'infinity' | '
 
 export type SealStyle = 'heart' | 'flower' | 'star' | 'moon' | 'monogram';
 
+export type LockMode = 'none' | 'time' | 'question';
+
+export interface BouquetLock {
+  mode: LockMode;
+  /** UTC epoch milliseconds when bouquet unlocks (for mode === 'time'). */
+  unlockAt?: number;
+  /** Sweet prompt displayed on the sealed wax envelope (for mode === 'question'). */
+  question?: string;
+  /** Deterministic 64-bit hex hash of the normalized Turkish secret answer. */
+  answerHash?: string;
+  /** Optional gentle hint shown if the recipient asks for help. */
+  hint?: string;
+}
+
 export type LabelFont = 'handwriting' | 'serif' | 'modern';
 
 export interface FlowerStem {
@@ -92,6 +106,7 @@ export interface BouquetConfig {
   musicPreset: MusicPresetId;
   musicLink: string;
   seal: SealConfig;
+  lock?: BouquetLock;
   drawings: DrawingStroke[];
   charms: BouquetCharm[];
   labels: BouquetLabel[];

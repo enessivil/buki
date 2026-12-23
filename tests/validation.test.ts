@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { createDefaultBouquetConfig, LIMITS } from '../src/shared/constants';
 import {
   computeFloriography,
+  hashSecretAnswer,
   isValidBouquetId,
   parseMusicLink,
   sanitizeMonogram,
   sanitizeText,
   validateBouquetPayload,
+  verifySecretAnswer,
 } from '../src/shared/validation';
+import { buildWizardBouquet, createReplyBouquetPayload } from '../src/shared/wizard';
 
 describe('validation & sanitization', () => {
   it('accepts valid YouTube and Spotify links and rejects unsafe URLs', () => {
@@ -97,5 +100,71 @@ describe('validation & sanitization', () => {
     expect(summary.headline).toContain('Tutku');
     expect(isValidBouquetId('aB9_x2K1')).toBe(true);
     expect(isValidBouquetId('../etc')).toBe(false);
+  });
+
+  it('hashes and verifies Turkish secret lock answers and validates lock payloads', () => {
+    const hash = hashSecretAnswer('  Kadıköy İskele! ');
+    expect(hash).toMatch(/^[0-9a-f]{16}$/);
+    expect(verifySecretAnswer('kadıköy iskele', hash)).toBe(true);
+    expect(verifySecretAnswer('Beşiktaş', hash)).toBe(false);
+
+    const lockedValid = validateBouquetPayload({
+      config: {
+        ...createDefaultBouquetConfig(99),
+        lock: {
+          mode: 'question',
+          question: 'İlk kahve içtiğimiz yer?',
+          answerHash: hash,
+          hint: 'Sahil tarafı',
+        },
+      },
+      note: 'Sürpriz!',
+      recipientName: 'Deniz',
+      senderName: 'Enes',
+    });
+    expect(lockedValid.ok).toBe(true);
+    if (lockedValid.ok) {
+      expect(lockedValid.data.config.lock?.mode).toBe('question');
+      expect(lockedValid.data.config.lock?.answerHash).toBe(hash);
+    }
+
+    const timeValid = validateBouquetPayload({
+      config: {
+        ...createDefaultBouquetConfig(99),
+        lock: {
+          mode: 'time',
+          unlockAt: 1_900_000_000_000,
+        },
+      },
+      note: '',
+      recipientName: '',
+      senderName: '',
+    });
+    expect(timeValid.ok).toBe(true);
+    if (timeValid.ok) {
+      expect(timeValid.data.config.lock?.mode).toBe('time');
+    }
+  });
+
+  it('generates valid wizard bouquets and swaps sender/recipient on reply bouquets', () => {
+    const rec = buildWizardBouquet({
+      recipient: 'sevgili',
+      occasion: 'ozur',
+      mood: 'sicak',
+    });
+    expect(rec.config.flowers.length).toBeGreaterThanOrEqual(5);
+    expect(rec.config.theme).toBe('paper');
+    expect(rec.sampleNote.length).toBeGreaterThan(20);
+    expect(rec.floristReason.length).toBeGreaterThan(20);
+
+    const reply = createReplyBouquetPayload({
+      config: createDefaultBouquetConfig(12),
+      note: 'Merhaba',
+      recipientName: 'Deniz',
+      senderName: 'Enes',
+    });
+    expect(reply.recipientName).toBe('Enes');
+    expect(reply.senderName).toBe('Deniz');
+    expect(reply.config.flowers.length).toBeGreaterThanOrEqual(2);
   });
 });
