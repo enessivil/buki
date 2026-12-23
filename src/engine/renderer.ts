@@ -5,6 +5,7 @@ import type {
   DrawingStroke,
   ThemeId,
 } from '../shared/types';
+import { ConservatoryBackdrop } from './backdrop';
 import { buildBouquetGeometry } from './bouquetLayout';
 import { drawFloatingLabels, drawPointLineCharms, drawPointLineStrokes } from './charms';
 import {
@@ -51,6 +52,7 @@ export class BouquetRenderer {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly camera: Camera3D = createCamera();
+  private readonly backdrop = new ConservatoryBackdrop();
   private readonly atmosphere = new AtmosphereField();
   private readonly colorLUT: BotanicalColorLUT;
   private readonly callbacks: RendererCallbacks;
@@ -440,44 +442,8 @@ export class BouquetRenderer {
   ): void {
     const theme = THEME_MAP[this.config.theme];
 
-    // 1. Atmospheric gradient backdrop
-    const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
-    bgGrad.addColorStop(0, theme.bgTop);
-    bgGrad.addColorStop(1, theme.bgBottom);
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, width, height);
-
-    // Soft central botanical aura + subtle conservatory light mist
-    const anchorY = height * getBouquetVerticalAnchor(width, height);
-    const aura = ctx.createRadialGradient(
-      width * 0.5,
-      anchorY - Math.min(width, height) * 0.04,
-      12,
-      width * 0.5,
-      anchorY,
-      Math.min(width, height) * 0.62,
-    );
-    aura.addColorStop(0, theme.ambientGlow);
-    aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = aura;
-    ctx.fillRect(0, 0, width, height);
-
-    if (!theme.isLight) {
-      // Soft atmospheric bottom mist so Liquid Glass Dynamic Island refracts gentle color
-      const mist = ctx.createRadialGradient(
-        width * 0.5,
-        height * 0.96,
-        10,
-        width * 0.5,
-        height * 0.96,
-        Math.max(width, height) * 0.52,
-      );
-      mist.addColorStop(0, 'rgba(138, 174, 240, 0.13)');
-      mist.addColorStop(0.55, 'rgba(138, 174, 240, 0.04)');
-      mist.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = mist;
-      ctx.fillRect(0, 0, width, height);
-    }
+    // 1. Living parallax-reactive architectural & botanical conservatory backdrop
+    this.backdrop.draw(ctx, width, height, this.config.theme, cam, time, this.reducedMotion);
 
     const sinY = Math.sin(cam.yaw);
     const cosY = Math.cos(cam.yaw);

@@ -52,7 +52,7 @@ export class AtmosphereField {
       ? ['#C84F7D', '#B77B14', '#6943B5', '#3B6E57']
       : ['#FFD8E7', '#FFF0B8', '#B8EFFF', '#D9C2FF'];
 
-    const count = effect === 'rain' ? 58 : effect === 'petals' ? 28 : 42;
+    const count = effect === 'rain' ? 68 : effect === 'petals' ? 36 : 54;
     for (let i = 0; i < count; i++) {
       this.ambient.push({
         x: rng.next(),
@@ -181,8 +181,15 @@ export class AtmosphereField {
         ctx.arc(sx, sy, p.size * (0.7 + pulse * 0.5), 0, Math.PI * 2);
         ctx.fill();
       } else {
-        // Fireflies / luminous pollen
-        const r = p.size * (0.8 + pulse * 0.5);
+        // Soft bokeh fireflies / luminous pollen (outer glow halo + pinpoint core)
+        const r = p.size * (0.85 + pulse * 0.55);
+        if (!theme.isLight) {
+          ctx.fillStyle = p.hue;
+          ctx.globalAlpha = p.alpha * pulse * 0.24;
+          ctx.beginPath();
+          ctx.arc(sx, sy, r * 3.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.fillStyle = p.hue;
         ctx.globalAlpha = p.alpha * pulse;
         ctx.beginPath();
