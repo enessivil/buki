@@ -12,6 +12,7 @@ export interface Camera3D {
   zoom: number;
   targetZoom: number;
   distance: number;
+  targetDistance: number;
   fov: number;
   centerY: number;
 }
@@ -141,9 +142,10 @@ export function createCamera(): Camera3D {
     targetPitch: -0.09,
     zoom: DEFAULT_CAMERA_ZOOM,
     targetZoom: DEFAULT_CAMERA_ZOOM,
-    distance: 3.45,
+    distance: 3.55,
+    targetDistance: 3.55,
     fov: 1.08,
-    centerY: -0.06,
+    centerY: -0.05,
   };
 }
 
@@ -152,6 +154,7 @@ export function updateCamera(cam: Camera3D, dt: number): void {
   cam.yaw += (cam.targetYaw - cam.yaw) * factor;
   cam.pitch += (cam.targetPitch - cam.pitch) * factor;
   cam.zoom += (cam.targetZoom - cam.zoom) * factor;
+  cam.distance += (cam.targetDistance - cam.distance) * factor;
 }
 
 export function getBouquetVerticalAnchor(width: number, height: number): number {

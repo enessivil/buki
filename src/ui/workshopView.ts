@@ -114,6 +114,7 @@ export class WorkshopView {
   private readonly stemBadgeEl: HTMLElement;
   private readonly drawBarHolder: HTMLElement;
   private readonly ecoText: HTMLElement;
+  private ribbonNoteInputEl: HTMLInputElement | null = null;
   private readonly boundKeyDown: (ev: KeyboardEvent) => void;
 
   constructor(options: WorkshopViewOptions) {
@@ -171,6 +172,9 @@ export class WorkshopView {
         if (this.activeSheet !== null) {
           this.setActiveSheet(null);
         }
+      },
+      onTapRibbonTag: () => {
+        this.openRibbonNoteEditor();
       },
     });
     this.renderer.replayGrowth(0.46);
@@ -1229,20 +1233,20 @@ export class WorkshopView {
       ribbonSwatches.appendChild(sw);
     }
 
-    const ribbonInput = el('input', {
-      className: 'text-input',
-      type: 'text',
-      value: this.config.ribbonText,
-      placeholder: 'Kurdele etiketi (örn: Solmasın diye)',
-      maxLength: LIMITS.MAX_RIBBON_TEXT,
-      onInput: (ev) => {
-        this.config = {
-          ...this.config,
-          ribbonText: (ev.target as HTMLInputElement).value.slice(0, LIMITS.MAX_RIBBON_TEXT),
-        };
-        this.syncEngine();
+    const ribbonEditBtn = el(
+      'button',
+      {
+        className: 'btn btn-ghost btn-sm',
+        type: 'button',
+        onClick: () => this.openRibbonNoteEditor(),
       },
-    });
+      [
+        createSvgIcon(ICONS.pen, 13),
+        this.config.ribbonText.trim()
+          ? `Kart: "${this.config.ribbonText.trim().slice(0, 18)}${this.config.ribbonText.trim().length > 18 ? '…' : ''}"`
+          : 'Kurdele kartı yaz',
+      ],
+    );
 
     const musicStrip = el('div', { className: 'option-strip' });
     for (const m of MUSIC_CATALOG) {
@@ -1338,7 +1342,7 @@ export class WorkshopView {
       el('div', { className: 'inline-row' }, [
         el('span', { className: 'tray-label', text: 'Kurdele' }),
         ribbonSwatches,
-        ribbonInput,
+        ribbonEditBtn,
       ]),
       el('div', { className: 'tray-row' }, [
         el('span', { className: 'tray-label', text: 'Parçacık' }),
@@ -1353,8 +1357,21 @@ export class WorkshopView {
     );
   }
 
+  private openRibbonNoteEditor(): void {
+    if (this.activeSheet !== 'note') {
+      this.setActiveSheet('note');
+    }
+    window.requestAnimationFrame(() => {
+      this.ribbonNoteInputEl?.focus();
+      this.ribbonNoteInputEl?.select();
+    });
+  }
+
   private renderNoteSheet(): void {
     const noteCount = el('span', { text: `${this.note.length}/${LIMITS.MAX_NOTE_LENGTH}` });
+    const ribbonNoteCount = el('span', {
+      text: `${this.config.ribbonText.length}/${LIMITS.MAX_RIBBON_TEXT}`,
+    });
 
     const recipientInput = el('input', {
       className: 'text-input',
@@ -1379,6 +1396,37 @@ export class WorkshopView {
         saveDraft(this.getPayload());
       },
     });
+
+    const clearRibbonBtn = el('button', {
+      className: 'btn btn-ghost btn-sm',
+      type: 'button',
+      text: 'Kaldır',
+      title: 'Buket düğümündeki kartı kaldır',
+      onClick: () => {
+        this.config = { ...this.config, ribbonText: '' };
+        ribbonNoteInput.value = '';
+        ribbonNoteCount.textContent = `0/${LIMITS.MAX_RIBBON_TEXT}`;
+        clearRibbonBtn.style.display = 'none';
+        this.syncEngine(false);
+      },
+    });
+    clearRibbonBtn.style.display = this.config.ribbonText.trim() ? '' : 'none';
+
+    const ribbonNoteInput = el('input', {
+      className: 'text-input',
+      type: 'text',
+      value: this.config.ribbonText,
+      placeholder: 'Buketin kurdelesine bağlı minik karta yaz (boşsa kart gizlenir)',
+      maxLength: LIMITS.MAX_RIBBON_TEXT,
+      onInput: (ev) => {
+        const val = (ev.target as HTMLInputElement).value.slice(0, LIMITS.MAX_RIBBON_TEXT);
+        this.config = { ...this.config, ribbonText: val };
+        ribbonNoteCount.textContent = `${val.length}/${LIMITS.MAX_RIBBON_TEXT}`;
+        clearRibbonBtn.style.display = val.trim() ? '' : 'none';
+        this.syncEngine(false);
+      },
+    });
+    this.ribbonNoteInputEl = ribbonNoteInput;
 
     const noteArea = el('textarea', {
       className: 'text-area',
@@ -1619,7 +1667,14 @@ export class WorkshopView {
       el('div', { className: 'note-grid' }, [recipientInput, senderInput]),
       el('div', { className: 'field-group' }, [
         el('label', { className: 'field-label' }, [
-          el('span', { text: 'Buket notu' }),
+          el('span', { text: 'Buket düğümündeki kart notu' }),
+          ribbonNoteCount,
+        ]),
+        el('div', { className: 'inline-row ribbon-note-row' }, [ribbonNoteInput, clearRibbonBtn]),
+      ]),
+      el('div', { className: 'field-group' }, [
+        el('label', { className: 'field-label' }, [
+          el('span', { text: 'Mektup / Buket notu' }),
           noteCount,
         ]),
         noteArea,

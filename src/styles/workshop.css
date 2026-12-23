@@ -709,6 +709,15 @@
   gap: 8px;
 }
 
+.ribbon-note-row {
+  flex-wrap: nowrap;
+}
+
+.ribbon-note-row .text-input {
+  flex: 1;
+  min-width: 0;
+}
+
 .field-group {
   display: flex;
   flex-direction: column;

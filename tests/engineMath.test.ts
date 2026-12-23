@@ -92,4 +92,49 @@ describe('3D botanical engine math & geometry', () => {
       }
     }
   });
+
+  it('progressively expands bouquet spread and preserves airy spacing as stems increase', () => {
+    const small = buildBouquetGeometry({
+      ...createDefaultBouquetConfig(777),
+      flowers: [
+        { species: 'rose', color: 'crimson' },
+        { species: 'tulip', color: 'blush' },
+        { species: 'lily', color: 'ivory' },
+      ],
+    });
+    const large = buildBouquetGeometry({
+      ...createDefaultBouquetConfig(777),
+      flowers: [
+        { species: 'rose', color: 'crimson' },
+        { species: 'tulip', color: 'blush' },
+        { species: 'lily', color: 'ivory' },
+        { species: 'peony', color: 'blush' },
+        { species: 'sunflower', color: 'gold' },
+        { species: 'orchid', color: 'violet' },
+        { species: 'daisy', color: 'ivory' },
+        { species: 'rose', color: 'sunset' },
+        { species: 'tulip', color: 'gold' },
+        { species: 'babysbreath', color: 'ivory' },
+        { species: 'eucalyptus', color: 'emerald' },
+      ],
+    });
+
+    const maxRadius = (heads: typeof small.flowerHeads): number =>
+      heads.reduce((acc, h) => Math.max(acc, Math.hypot(h.x, h.z)), 0);
+
+    expect(maxRadius(large.flowerHeads)).toBeGreaterThan(maxRadius(small.flowerHeads) + 0.25);
+
+    // Every pair of hero blooms in the 11-stem fluffy bouquet keeps healthy breathing distance
+    const heroHeads = large.flowerHeads.slice(0, 9);
+    let minPairDist = Infinity;
+    for (let i = 0; i < heroHeads.length; i++) {
+      for (let j = i + 1; j < heroHeads.length; j++) {
+        const a = heroHeads[i]!;
+        const b = heroHeads[j]!;
+        const d = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+        minPairDist = Math.min(minPairDist, d);
+      }
+    }
+    expect(minPairDist).toBeGreaterThan(0.32);
+  });
 });

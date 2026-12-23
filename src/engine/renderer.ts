@@ -38,6 +38,7 @@ export interface RendererCallbacks {
   onTouchSparkle?: (normX: number, normY: number) => void;
   onZoomChange?: (zoomPercent: number) => void;
   onCanvasTapEmpty?: () => void;
+  onTapRibbonTag?: () => void;
 }
 
 export interface ExportPosterOptions {
@@ -123,6 +124,7 @@ export class BouquetRenderer {
   private pointerMoved = false;
   private activeStroke: DrawingStroke | null = null;
   private dragTarget: { type: 'charm' | 'label'; id: string } | null = null;
+  private ribbonTagHitBox: { x: number; y: number; w: number; h: number } | null = null;
   private lastNotifiedZoomPct = 100;
 
   private resizeObserver: ResizeObserver;
@@ -140,6 +142,8 @@ export class BouquetRenderer {
     this.config = initialConfig;
     this.colorLUT = new BotanicalColorLUT(initialConfig.theme);
     this.scene = buildBouquetGeometry(initialConfig);
+    this.camera.distance = getIdealCameraDistance(initialConfig.flowers.length);
+    this.camera.targetDistance = this.camera.distance;
     this.ensureSortBuffers(this.scene.points.length, this.scene.quads.length);
     this.atmosphere.rebuild(initialConfig.particles, initialConfig.theme);
     this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -181,6 +185,7 @@ export class BouquetRenderer {
     this.colorLUT.setTheme(nextConfig.theme);
     if (geometryChanged) {
       this.scene = buildBouquetGeometry(nextConfig);
+      this.camera.targetDistance = getIdealCameraDistance(nextConfig.flowers.length);
       this.ensureSortBuffers(this.scene.points.length, this.scene.quads.length);
     }
     if (particlesChanged) {
@@ -372,12 +377,12 @@ export class BouquetRenderer {
         ...this.camera,
         yaw: startYaw + progress * 0.95,
         pitch: -0.09 + Math.sin(progress * Math.PI) * 0.06,
-        distance: 3.65,
+        distance: getIdealCameraDistance(this.config.flowers.length) + 0.25,
         zoom: 0.92 + Math.sin(progress * Math.PI * 0.5) * 0.08,
-        centerY: -0.1,
+        centerY: -0.08,
       };
 
-      this.renderFrameToContext(octx, outW, outH, videoCam, growth, drawReveal, videoTime, 1);
+      this.renderFrameToContext(octx, outW, outH, videoCam, growth, drawReveal, videoTime, 1, false);
       videoAtmosphere.stepAndDraw(octx, outW, outH, dt, videoTime, this.config.theme, false);
 
       // Smooth editorial typography scrim fading in once bouquet blooms
@@ -475,12 +480,12 @@ export class BouquetRenderer {
       ...this.camera,
       yaw: this.camera.yaw,
       pitch: this.camera.pitch,
-      distance: 3.7,
+      distance: getIdealCameraDistance(this.config.flowers.length) + 0.28,
       zoom: options.format === 'story' ? 0.96 : 0.9,
-      centerY: options.format === 'story' ? -0.14 : 0.04,
+      centerY: options.format === 'story' ? -0.12 : 0.04,
     };
 
-    this.renderFrameToContext(octx, outW, outH, exportCam, 1, 1, this.elapsed, 1);
+    this.renderFrameToContext(octx, outW, outH, exportCam, 1, 1, this.elapsed, 1, false);
 
     // Subtle dark/light editorial scrim at bottom for readable typography
     const scrimH = options.format === 'story' ? 620 : 320;
@@ -619,6 +624,7 @@ export class BouquetRenderer {
         this.drawingReveal,
         this.elapsed,
         this.qualityStep,
+        true,
       );
       this.atmosphere.stepAndDraw(
         this.ctx,
@@ -643,6 +649,7 @@ export class BouquetRenderer {
     drawingReveal: number,
     time: number,
     qualityStep: number,
+    recordHitBox: boolean,
   ): void {
     const theme = THEME_MAP[this.config.theme];
 
@@ -988,8 +995,12 @@ export class BouquetRenderer {
     }
     ctx.restore();
 
-    // 4. Optional hanging ribbon tag attached to pinch tie
-    if (this.config.ribbonText && growth > 0.45) {
+    // 4. Optional hanging ribbon gift card tied directly to the bouquet knot
+    const ribbonNote = this.config.ribbonText.trim();
+    if (recordHitBox) {
+      this.ribbonTagHitBox = null;
+    }
+    if (ribbonNote && growth > 0.45) {
       const tagReveal = smoothstep(0.45, 0.72, growth);
       const tagProj = projectVec3(
         this.scene.ribbonTagAnchor,
@@ -1002,7 +1013,18 @@ export class BouquetRenderer {
         cosP,
       );
       if (tagProj.visible) {
-        this.drawRibbonTag(ctx, tagProj.sx, tagProj.sy, this.config.ribbonText, tagReveal);
+        const hitBox = this.drawRibbonTag(
+          ctx,
+          tagProj.sx,
+          tagProj.sy,
+          ribbonNote,
+          tagReveal,
+          Math.min(width, height),
+          windGlobal.x * windMul,
+        );
+        if (recordHitBox) {
+          this.ribbonTagHitBox = hitBox;
+        }
       }
     }
 
@@ -1045,36 +1067,118 @@ export class BouquetRenderer {
 
   private drawRibbonTag(
     ctx: CanvasRenderingContext2D,
-    x: number,
-    y: number,
+    knotX: number,
+    knotY: number,
     text: string,
     alpha: number,
-  ): void {
+    minDim: number,
+    windX: number,
+  ): { x: number; y: number; w: number; h: number } {
     const theme = THEME_MAP[this.config.theme];
     const ribbonCol = COLOR_MAP[this.config.ribbonColor];
+    const s = clamp(minDim / 760, 0.84, 1.38);
+
+    const fontSize = Math.round(15 * s);
+    const lineHeight = 18 * s;
+    const maxTextW = 168 * s;
 
     ctx.save();
-    ctx.translate(x + 12, y + 6);
-    ctx.rotate(-0.08);
-    ctx.globalAlpha = alpha * 0.92;
-    ctx.font = '600 13px "Caveat", cursive';
-    const textW = ctx.measureText(text).width;
-    const padX = 12;
-    const w = textW + padX * 2;
-    const h = 24;
+    ctx.globalAlpha = alpha * 0.96;
+    ctx.font = `600 ${fontSize}px "Caveat", "Sour Gummy", cursive`;
+    const lines = wrapCanvasText(ctx, text, maxTextW, 2);
+    const maxLineW = lines.reduce((acc, line) => Math.max(acc, ctx.measureText(line).width), 0);
 
-    ctx.fillStyle = theme.isLight ? 'rgba(255, 250, 242, 0.92)' : 'rgba(12, 15, 24, 0.82)';
-    ctx.strokeStyle = theme.isLight ? ribbonCol.lightPrimary : ribbonCol.darkPrimary;
-    ctx.lineWidth = 1;
-    roundRectPath(ctx, 0, -h * 0.5, w, h, 7);
-    ctx.fill();
+    const padLeft = 21 * s;
+    const padRight = 13 * s;
+    const w = Math.max(76 * s, maxLineW + padLeft + padRight);
+    const h = (lines.length <= 1 ? 30 : 48) * s;
+
+    // Gentle breeze pendulum offset from ribbon bow knot
+    const sway = clamp(windX * 0.14, -0.12, 0.12);
+    const cardX = knotX + 18 * s + sway * 16 * s;
+    const cardY = knotY + 14 * s;
+    const angle = -0.075 + sway;
+    const strokeCol = theme.isLight ? ribbonCol.lightPrimary : ribbonCol.darkPrimary;
+
+    // 1. Delicate silk cord tying the card eyelet right to the bouquet ribbon knot
+    const eyeletLocalX = 9.5 * s;
+    const eyeletLocalY = 9.5 * s;
+    const cosA = Math.cos(angle);
+    const sinA = Math.sin(angle);
+    const eyeletX = cardX + eyeletLocalX * cosA - eyeletLocalY * sinA;
+    const eyeletY = cardY + eyeletLocalX * sinA + eyeletLocalY * cosA;
+
+    ctx.strokeStyle = strokeCol;
+    ctx.lineWidth = Math.max(1, 1.25 * s);
+    ctx.globalAlpha = alpha * 0.82;
+    ctx.beginPath();
+    ctx.moveTo(knotX, knotY);
+    ctx.quadraticCurveTo(
+      (knotX + eyeletX) * 0.5 + 4 * s,
+      (knotY + eyeletY) * 0.5 + 8 * s,
+      eyeletX,
+      eyeletY,
+    );
     ctx.stroke();
 
-    ctx.fillStyle = theme.isLight ? ribbonCol.lightPrimary : ribbonCol.darkHighlight;
+    // 2. Boutique stationery gift tag hanging from the silk cord
+    ctx.translate(cardX, cardY);
+    ctx.rotate(angle);
+    ctx.globalAlpha = alpha * 0.96;
+
+    ctx.shadowColor = theme.isLight ? 'rgba(62, 46, 26, 0.16)' : 'rgba(0, 0, 0, 0.45)';
+    ctx.shadowBlur = 12 * s;
+    ctx.shadowOffsetY = 4 * s;
+
+    ctx.fillStyle = theme.isLight ? 'rgba(255, 250, 240, 0.95)' : 'rgba(14, 18, 30, 0.88)';
+    ctx.strokeStyle = strokeCol;
+    ctx.lineWidth = Math.max(1, 1.15 * s);
+    roundRectPath(ctx, 0, 0, w, h, 8 * s);
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.stroke();
+
+    // Subtle inner hairline frame
+    ctx.save();
+    ctx.globalAlpha = alpha * (theme.isLight ? 0.24 : 0.28);
+    ctx.lineWidth = Math.max(0.7, 0.8 * s);
+    roundRectPath(ctx, 3.2 * s, 3.2 * s, w - 6.4 * s, h - 6.4 * s, 5.5 * s);
+    ctx.stroke();
+    ctx.restore();
+
+    // Punched eyelet ring at top-left corner
+    ctx.beginPath();
+    ctx.arc(eyeletLocalX, eyeletLocalY, 2.7 * s, 0, Math.PI * 2);
+    ctx.fillStyle = theme.isLight ? 'rgba(64, 52, 34, 0.12)' : 'rgba(255, 255, 255, 0.14)';
+    ctx.fill();
+    ctx.strokeStyle = strokeCol;
+    ctx.lineWidth = Math.max(0.9, 1.05 * s);
+    ctx.stroke();
+
+    // Handwritten sender note lines on the hanging card
+    ctx.fillStyle = theme.isLight ? '#2c221a' : ribbonCol.darkHighlight;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, padX, 1);
+    const textCenterY = h * 0.5;
+    const startY =
+      lines.length <= 1 ? textCenterY + 0.5 * s : textCenterY - lineHeight * 0.48 + 0.5 * s;
+    lines.forEach((line, idx) => {
+      ctx.fillText(line, padLeft, startY + idx * lineHeight);
+    });
     ctx.restore();
+
+    return {
+      x: Math.min(knotX, cardX) - 8,
+      y: Math.min(knotY, cardY) - 10,
+      w: w + 26,
+      h: h + 26,
+    };
+  }
+
+  private hitTestRibbonTag(lx: number, ly: number): boolean {
+    const box = this.ribbonTagHitBox;
+    if (!box) return false;
+    return lx >= box.x && lx <= box.x + box.w && ly >= box.y && ly <= box.y + box.h;
   }
 
   private displaceVertex(
@@ -1229,6 +1333,11 @@ export class BouquetRenderer {
         this.atmosphere.addPointerGust(dx * 0.35, dy * 0.25);
         this.lastPointerX = ev.clientX;
         this.lastPointerY = ev.clientY;
+        if (this.mode === 'orbit' && this.callbacks.onTapRibbonTag) {
+          const lx = ev.clientX - rect.left;
+          const ly = ev.clientY - rect.top;
+          this.canvas.style.cursor = this.hitTestRibbonTag(lx, ly) ? 'pointer' : 'grab';
+        }
         return;
       }
 
@@ -1294,16 +1403,20 @@ export class BouquetRenderer {
         }
         this.activeStroke = null;
       } else if (!this.pointerMoved && !this.dragTarget) {
-        // Gentle tap triggers interactive sparkle burst, touch melody & optional sheet dismissal
+        // Gentle tap triggers interactive sparkle burst, or edits the ribbon knot card directly!
         const rect = this.canvas.getBoundingClientRect();
         const lx = ev.clientX - rect.left;
         const ly = ev.clientY - rect.top;
-        this.atmosphere.emitBurst(lx, ly, this.config.ribbonColor, this.config.theme, 15);
-        this.callbacks.onTouchSparkle?.(
-          clamp(lx / Math.max(1, rect.width), 0, 1),
-          clamp(ly / Math.max(1, rect.height), 0, 1),
-        );
-        this.callbacks.onCanvasTapEmpty?.();
+        if (this.callbacks.onTapRibbonTag && this.hitTestRibbonTag(lx, ly)) {
+          this.callbacks.onTapRibbonTag();
+        } else {
+          this.atmosphere.emitBurst(lx, ly, this.config.ribbonColor, this.config.theme, 15);
+          this.callbacks.onTouchSparkle?.(
+            clamp(lx / Math.max(1, rect.width), 0, 1),
+            clamp(ly / Math.max(1, rect.height), 0, 1),
+          );
+          this.callbacks.onCanvasTapEmpty?.();
+        }
       }
 
       this.dragTarget = null;
@@ -1324,6 +1437,11 @@ export class BouquetRenderer {
       { passive: false },
     );
   }
+}
+
+function getIdealCameraDistance(stemCount: number): number {
+  const t = clamp((stemCount - 4) / 10, 0, 1);
+  return lerp(3.52, 4.32, t);
 }
 
 function roundRectPath(

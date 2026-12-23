@@ -13,9 +13,38 @@ import type { BouquetSceneGeometry, FlowerHeadAura, StemPlacement } from './type
 const GOLDEN_ANGLE = 2.399963229728653;
 const TIE_POINT = vec3(0, -0.36, 0);
 
+const PERSONAL_BLOOM_RADIUS: Record<StemPlacement['species'], number> = {
+  peony: 0.255,
+  sunflower: 0.255,
+  lily: 0.248,
+  rose: 0.235,
+  orchid: 0.228,
+  tulip: 0.215,
+  daisy: 0.21,
+  lavender: 0.185,
+  babysbreath: 0.175,
+  eucalyptus: 0.17,
+};
+
+interface WorkingHead {
+  origIndex: number;
+  species: StemPlacement['species'];
+  color: ColorKey;
+  x: number;
+  y: number;
+  z: number;
+  idealY: number;
+  radius: number;
+  scale: number;
+  stagger: number;
+  phase: number;
+  roll: number;
+}
+
 /**
- * Arranges 1..14 stems into a cohesive 3D hand-tied bouquet dome where all stems
- * converge through a ribbon tie point and fan gracefully outward.
+ * Arranges 1..14 stems into an airy, fluffy, hand-tied 3D bouquet dome where stems
+ * converge through a ribbon tie point and progressively fan outward with soft
+ * pillow-like breathing room between flower heads as more stems are added.
  */
 export function buildBouquetGeometry(config: BouquetConfig): BouquetSceneGeometry {
   const rng = createRng(config.seed);
@@ -23,7 +52,7 @@ export function buildBouquetGeometry(config: BouquetConfig): BouquetSceneGeometr
   const flowers = config.flowers;
   const total = flowers.length;
 
-  // Separate hero blooms (inner lush dome) and fillers (outer framing halo)
+  // Separate hero blooms (inner billowy dome) and fillers (outer airy halo)
   const heroIndices: number[] = [];
   const fillerIndices: number[] = [];
   flowers.forEach((f, idx) => {
@@ -34,85 +63,221 @@ export function buildBouquetGeometry(config: BouquetConfig): BouquetSceneGeometr
     }
   });
 
-  const placements: StemPlacement[] = [];
-
-  // Place hero stems in a balanced golden-angle layered dome
   const heroCount = heroIndices.length;
-  heroIndices.forEach((origIndex, rank) => {
+  // Progressively expand the bouquet dome as more stems are added so heads stay airy & fluffy
+  const heroMaxSpread =
+    heroCount <= 1 ? 0 : Math.min(1.26, 0.42 + Math.sqrt(heroCount - 1) * 0.27);
+  const heroScaleBase =
+    total <= 3 ? 1.15 : total <= 6 ? 1.03 : total <= 10 ? 0.95 : 0.89;
+  const fluffSpacingFactor = lerp(1.06, 1.19, Math.min(1, Math.max(0, total - 2) / 10));
+
+  // 1. Seed hero heads on a golden-angle multi-tiered fluffy dome
+  const heroHeads: WorkingHead[] = heroIndices.map((origIndex, rank) => {
     const stem = flowers[origIndex]!;
     const frac = heroCount <= 1 ? 0 : rank / (heroCount - 1);
-    const spread = heroCount <= 1 ? 0 : Math.sqrt((rank + 0.35) / heroCount) * 0.7;
-    const angle = rank * GOLDEN_ANGLE + rng.range(-0.18, 0.18);
+    const spread =
+      heroCount <= 1 ? 0 : Math.sqrt((rank + 0.42) / heroCount) * heroMaxSpread;
+    const angle = rank * GOLDEN_ANGLE + rng.range(-0.16, 0.16);
 
-    const headX = Math.cos(angle) * spread;
-    const headZ = Math.sin(angle) * spread * 0.82;
-    // Slight dome crown: center stems stand prouder, outer stems frame softly lower
-    const crownDrop = spread * spread * 0.56;
-    const headY = 0.66 - crownDrop + rng.range(-0.07, 0.08);
+    const x = Math.cos(angle) * spread;
+    const z = Math.sin(angle) * spread * 0.86;
+    // Gentle billowy dome with alternating vertical tiers so blooms float like a soft cloud
+    const crownDrop = spread * spread * 0.34;
+    const tierLift =
+      heroCount <= 2 ? 0.04 : rank % 3 === 0 ? 0.08 : rank % 3 === 1 ? -0.01 : -0.08;
+    const idealY = 0.68 - crownDrop + tierLift + rng.range(-0.05, 0.06);
+    const scale = heroScaleBase * rng.range(0.94, 1.07);
 
-    const head = vec3(headX, headY, headZ);
-    // Stems cross slightly at the tie point (florist spiral hand-tie technique)
-    const tieOffset = vec3(headX * 0.14, 0, headZ * 0.14);
-    const tie = vec3(TIE_POINT.x + tieOffset.x, TIE_POINT.y, TIE_POINT.z + tieOffset.z);
-    const base = vec3(-headX * 0.24 + rng.signed() * 0.025, -1.04 + rng.range(-0.04, 0.03), -headZ * 0.24);
-
-    const stemDir = normalize3(sub3(head, tie));
-    // Tilt bloom gracefully outward & toward viewer (+Z) so throats, freckles & stamens face forward
-    const bloomUp = normalize3(
-      vec3(stemDir.x * 1.18, Math.max(0.42, stemDir.y * 0.88), stemDir.z * 1.12 + 0.38),
-    );
-
-    const scaleBase = total <= 3 ? 1.18 : total <= 7 ? 1.06 : 0.96;
-    const scale = scaleBase * rng.range(0.93, 1.08);
-
-    placements.push({
-      index: origIndex,
-      total,
+    return {
+      origIndex,
       species: stem.species,
       color: stem.color,
-      base,
-      tie,
-      head,
-      headBasis: buildBasisFromUp(bloomUp, rng.range(0, Math.PI * 2)),
+      x,
+      y: idealY,
+      z,
+      idealY,
+      radius: PERSONAL_BLOOM_RADIUS[stem.species] * scale,
       scale,
       stagger: frac * 0.22,
       phase: origIndex * 1.37 + rng.range(0, 1.5),
-    });
+      roll: rng.range(0, Math.PI * 2),
+    };
   });
 
-  // Place filler stems (Baby's Breath, Eucalyptus) weaving softly along the outer ring
+  // 2. Deterministic 3D soft repulsion pass: gives every added flower generous fluffy air gaps
+  const relaxCap = Math.max(0.42, heroMaxSpread * 1.1);
+  if (heroHeads.length >= 2) {
+    for (let iter = 0; iter < 18; iter++) {
+      for (let i = 0; i < heroHeads.length; i++) {
+        const a = heroHeads[i]!;
+        for (let j = i + 1; j < heroHeads.length; j++) {
+          const b = heroHeads[j]!;
+          let dx = b.x - a.x;
+          let dy = b.y - a.y;
+          let dz = b.z - a.z;
+          let dist = Math.hypot(dx, dy * 1.15, dz);
+          const minSep = (a.radius + b.radius) * fluffSpacingFactor;
+
+          if (dist < minSep) {
+            if (dist < 1e-4) {
+              const fallbackAngle = (i * 2.1 + j * 1.3) % (Math.PI * 2);
+              dx = Math.cos(fallbackAngle);
+              dz = Math.sin(fallbackAngle);
+              dy = 0.12;
+              dist = 1;
+            }
+            const push = (minSep - dist) * 0.34;
+            const nx = dx / dist;
+            const ny = dy / dist;
+            const nz = dz / dist;
+
+            a.x -= nx * push;
+            a.z -= nz * push * 0.92;
+            a.y -= ny * push * 0.42;
+
+            b.x += nx * push;
+            b.z += nz * push * 0.92;
+            b.y += ny * push * 0.42;
+          }
+        }
+      }
+
+      // Softly cradle relaxed heads back into the airy dome envelope
+      for (let i = 0; i < heroHeads.length; i++) {
+        const h = heroHeads[i]!;
+        const r = Math.hypot(h.x, h.z / 0.88);
+        if (r > relaxCap) {
+          const pull = relaxCap / r;
+          h.x *= lerp(1, pull, 0.55);
+          h.z *= lerp(1, pull, 0.55);
+        }
+        const domeY = 0.72 - Math.min(1.4, h.x * h.x + h.z * h.z) * 0.3;
+        h.y = lerp(h.y, lerp(h.idealY, domeY, 0.35), 0.14);
+        h.y = Math.max(0.24, Math.min(0.94, h.y));
+      }
+    }
+  }
+
+  // Measure actual outer dome radius after relaxation so fillers & wrap frame it naturally
+  let actualMaxSpread = heroCount <= 1 ? 0.36 : heroMaxSpread;
+  for (const h of heroHeads) {
+    actualMaxSpread = Math.max(actualMaxSpread, Math.hypot(h.x, h.z));
+  }
+
+  // 3. Place filler stems (Baby's Breath, Eucalyptus) weaving airily in gaps & outer cloud halo
   const fillerCount = fillerIndices.length;
-  fillerIndices.forEach((origIndex, rank) => {
+  const fillerHeads: WorkingHead[] = fillerIndices.map((origIndex, rank) => {
     const stem = flowers[origIndex]!;
-    const angle = (rank / Math.max(1, fillerCount)) * Math.PI * 2 + 0.65 + rng.range(-0.22, 0.22);
-    const radius = heroCount === 0 ? 0.22 : 0.44 + (rank % 2) * 0.14;
-    const headX = Math.cos(angle) * radius;
-    const headZ = Math.sin(angle) * radius * 0.84 - 0.06;
-    const headY = 0.56 + (rank % 2) * 0.16 + rng.range(-0.06, 0.06);
+    const angle =
+      (rank / Math.max(1, fillerCount)) * Math.PI * 2 + 0.62 + rng.range(-0.2, 0.2);
+    const radius =
+      heroCount === 0
+        ? 0.24
+        : Math.min(1.36, Math.max(0.56, actualMaxSpread * (0.88 + (rank % 2) * 0.2)));
+    const x = Math.cos(angle) * radius;
+    const z = Math.sin(angle) * radius * 0.86 - 0.05;
+    const idealY = 0.54 + (rank % 2) * 0.22 + rng.range(-0.05, 0.07);
+    const scale = total <= 5 ? 1.02 : total <= 9 ? 0.94 : 0.88;
 
-    const head = vec3(headX, headY, headZ);
-    const tie = vec3(headX * 0.16, TIE_POINT.y, headZ * 0.16);
-    const base = vec3(-headX * 0.2, -1.02, -headZ * 0.2);
-    const stemDir = normalize3(sub3(head, tie));
-
-    placements.push({
-      index: origIndex,
-      total,
+    return {
+      origIndex,
       species: stem.species,
       color: stem.color,
+      x,
+      y: idealY,
+      z,
+      idealY,
+      radius: PERSONAL_BLOOM_RADIUS[stem.species] * scale,
+      scale,
+      stagger: 0.14 + (rank / Math.max(1, fillerCount)) * 0.16,
+      phase: origIndex * 1.9 + rng.range(0, 1.2),
+      roll: rng.range(0, Math.PI * 2),
+    };
+  });
+
+  // Gently nudge fillers away from hero blossom centers so they nestle fluffily between petals
+  if (fillerHeads.length > 0 && heroHeads.length > 0) {
+    for (let iter = 0; iter < 8; iter++) {
+      for (const fl of fillerHeads) {
+        for (const h of heroHeads) {
+          const dx = fl.x - h.x;
+          const dy = fl.y - h.y;
+          const dz = fl.z - h.z;
+          const dist = Math.hypot(dx, dy * 1.1, dz);
+          const minSep = (h.radius + fl.radius) * 0.98;
+          if (dist > 1e-4 && dist < minSep) {
+            const push = (minSep - dist) * 0.45;
+            fl.x += (dx / dist) * push;
+            fl.z += (dz / dist) * push * 0.9;
+            fl.y += (dy / dist) * push * 0.35;
+          }
+        }
+        fl.y = Math.max(0.24, Math.min(0.96, fl.y));
+      }
+    }
+  }
+
+  for (const fl of fillerHeads) {
+    actualMaxSpread = Math.max(actualMaxSpread, Math.hypot(fl.x, fl.z));
+  }
+
+  // 4. Convert relaxed hero & filler heads into final spiral hand-tied StemPlacements
+  const placements: StemPlacement[] = [];
+
+  for (const h of heroHeads) {
+    const head = vec3(h.x, h.y, h.z);
+    // Stems cross gently at the tie point (florist spiral hand-tie technique)
+    const tie = vec3(TIE_POINT.x + h.x * 0.13, TIE_POINT.y, TIE_POINT.z + h.z * 0.13);
+    const base = vec3(
+      -h.x * 0.22 + rng.signed() * 0.025,
+      -1.04 + rng.range(-0.04, 0.03),
+      -h.z * 0.22,
+    );
+    const stemDir = normalize3(sub3(head, tie));
+    // Tilt bloom gracefully outward & toward viewer (+Z) so outer fluffy blooms show their faces
+    const bloomUp = normalize3(
+      vec3(stemDir.x * 1.24, Math.max(0.4, stemDir.y * 0.86), stemDir.z * 1.16 + 0.34),
+    );
+
+    placements.push({
+      index: h.origIndex,
+      total,
+      species: h.species,
+      color: h.color,
       base,
       tie,
       head,
-      headBasis: buildBasisFromUp(stemDir, rng.range(0, Math.PI * 2)),
-      scale: total <= 5 ? 1.0 : 0.9,
-      stagger: 0.14 + (rank / Math.max(1, fillerCount)) * 0.16,
-      phase: origIndex * 1.9 + rng.range(0, 1.2),
+      headBasis: buildBasisFromUp(bloomUp, h.roll),
+      scale: h.scale,
+      stagger: h.stagger,
+      phase: h.phase,
     });
-  });
+  }
 
-  // Build wrapping paper cone behind & around stems
+  for (const fl of fillerHeads) {
+    const head = vec3(fl.x, fl.y, fl.z);
+    const tie = vec3(TIE_POINT.x + fl.x * 0.14, TIE_POINT.y, TIE_POINT.z + fl.z * 0.14);
+    const base = vec3(-fl.x * 0.18, -1.02, -fl.z * 0.18);
+    const stemDir = normalize3(sub3(head, tie));
+
+    placements.push({
+      index: fl.origIndex,
+      total,
+      species: fl.species,
+      color: fl.color,
+      base,
+      tie,
+      head,
+      headBasis: buildBasisFromUp(stemDir, fl.roll),
+      scale: fl.scale,
+      stagger: fl.stagger,
+      phase: fl.phase,
+    });
+  }
+
+  // Build wrapping paper cone gracefully cradling the expanded fluffy dome
   if (config.wrap !== 'none') {
-    buildWrapCone(builder, config.wrap, config.ribbonColor, total, rng);
+    buildWrapCone(builder, config.wrap, config.ribbonColor, actualMaxSpread, rng);
   }
 
   // Generate each botanical stem & blossom + soft bloom halo anchors
@@ -151,7 +316,7 @@ export function buildBouquetGeometry(config: BouquetConfig): BouquetSceneGeometr
   }
 
   // Build silk point-line ribbon & bow at pinch tie
-  buildRibbonBow(builder, config.ribbonColor, total);
+  const bandR = buildRibbonBow(builder, config.ribbonColor, total);
 
   return {
     points: builder.points,
@@ -159,7 +324,7 @@ export function buildBouquetGeometry(config: BouquetConfig): BouquetSceneGeometr
     quads: builder.quads,
     flowerHeads,
     tiePoint: TIE_POINT,
-    ribbonTagAnchor: vec3(0.18, TIE_POINT.y - 0.16, 0.24),
+    ribbonTagAnchor: vec3(0.06, TIE_POINT.y - 0.03, bandR + 0.03),
     stemCount: total,
   };
 }
@@ -168,14 +333,13 @@ function buildWrapCone(
   builder: GeometryBuilder,
   style: WrapStyle,
   accentColor: ColorKey,
-  stemCount: number,
+  domeSpread: number,
   rng: SeededRng,
 ): void {
-  const spreadScale = lerp(0.76, 1.12, Math.min(1, stemCount / 10));
   const yBottom = -0.96;
   const yTop = 0.58;
   const rBottom = 0.14;
-  const rTop = 0.66 * spreadScale;
+  const rTop = Math.min(1.24, Math.max(0.6, domeSpread * 0.88 + 0.16));
 
   if (style === 'mesh') {
     // Translucent luminous point-line tulle lattice
@@ -361,7 +525,7 @@ function buildWrapCone(
   }
 }
 
-function buildRibbonBow(builder: GeometryBuilder, color: ColorKey, stemCount: number): void {
+function buildRibbonBow(builder: GeometryBuilder, color: ColorKey, stemCount: number): number {
   const bandR = lerp(0.11, 0.17, Math.min(1, stemCount / 12));
   const bandSteps = 20;
 
@@ -460,4 +624,6 @@ function buildRibbonBow(builder: GeometryBuilder, color: ColorKey, stemCount: nu
       prevTail = cur;
     }
   }
+
+  return bandR;
 }
