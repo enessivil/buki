@@ -531,3 +531,20 @@ textarea:focus-visible {
     transition: opacity 160ms ease;
   }
 }
+
+/* Mobile & touch GPU thermal relief: lighter frosted blur over live 3D canvas keeps phones cool */
+@media (max-width: 768px), (pointer: coarse) {
+  .btn,
+  .glass-panel,
+  .zoom-pill,
+  .modal-card,
+  .toast {
+    backdrop-filter: blur(11px) saturate(140%);
+    -webkit-backdrop-filter: blur(11px) saturate(140%);
+  }
+
+  .btn-ghost {
+    backdrop-filter: blur(8px) saturate(130%);
+    -webkit-backdrop-filter: blur(8px) saturate(130%);
+  }
+}

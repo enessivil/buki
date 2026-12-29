@@ -4,10 +4,16 @@ import { clamp } from './math3d';
 import type { GeometryRole, PointTone } from './types';
 
 type RGB = [number, number, number];
+export type RGB01 = [number, number, number];
 
 const SHADE_BINS = 12;
 const SHADE_MIN = 0.36;
 const SHADE_MAX = 1.36;
+
+interface ColorBins {
+  css: string[];
+  rgb: RGB01[];
+}
 
 function parseHex(hex: string): RGB {
   const clean = hex.replace('#', '');
@@ -31,7 +37,7 @@ function mixRgb(a: RGB, b: RGB, t: number): RGB {
   ];
 }
 
-function shadeRgb(base: RGB, shade: number, isLightTheme: boolean): string {
+function shadeRgbTuple(base: RGB, shade: number, isLightTheme: boolean): RGB {
   let r: number;
   let g: number;
   let b: number;
@@ -50,16 +56,20 @@ function shadeRgb(base: RGB, shade: number, isLightTheme: boolean): string {
     b = base[2] + (hi[2] - base[2]) * lift;
   }
 
-  return `rgb(${Math.round(clamp(r, 0, 255))},${Math.round(clamp(g, 0, 255))},${Math.round(clamp(b, 0, 255))})`;
+  return [
+    Math.round(clamp(r, 0, 255)),
+    Math.round(clamp(g, 0, 255)),
+    Math.round(clamp(b, 0, 255)),
+  ];
 }
 
 /**
  * Precomputed zero-allocation botanical color shader table for a given theme.
- * Maps (role, colorKey, tone, shade) -> shaded CSS rgb string in O(1).
+ * Maps (role, colorKey, tone, shade) -> shaded CSS rgb string or normalized RGB01 in O(1).
  */
 export class BotanicalColorLUT {
   private themeId: ThemeId;
-  private readonly cache = new Map<string, string[]>();
+  private readonly cache = new Map<string, ColorBins>();
 
   constructor(themeId: ThemeId) {
     this.themeId = themeId;
@@ -77,6 +87,26 @@ export class BotanicalColorLUT {
     tone: PointTone = 'base',
     shade = 1,
   ): string {
+    const { bins, idx } = this.lookup(role, colorKey, tone, shade);
+    return bins.css[idx]!;
+  }
+
+  public resolveRgb(
+    role: GeometryRole,
+    colorKey: ColorKey,
+    tone: PointTone = 'base',
+    shade = 1,
+  ): RGB01 {
+    const { bins, idx } = this.lookup(role, colorKey, tone, shade);
+    return bins.rgb[idx]!;
+  }
+
+  private lookup(
+    role: GeometryRole,
+    colorKey: ColorKey,
+    tone: PointTone,
+    shade: number,
+  ): { bins: ColorBins; idx: number } {
     const key = `${role}|${colorKey}|${tone}`;
     let bins = this.cache.get(key);
     if (!bins) {
@@ -85,10 +115,10 @@ export class BotanicalColorLUT {
     }
     const norm = (clamp(shade, SHADE_MIN, SHADE_MAX) - SHADE_MIN) / (SHADE_MAX - SHADE_MIN);
     const idx = Math.min(SHADE_BINS - 1, Math.max(0, Math.round(norm * (SHADE_BINS - 1))));
-    return bins[idx]!;
+    return { bins, idx };
   }
 
-  private buildBins(role: GeometryRole, colorKey: ColorKey, tone: PointTone): string[] {
+  private buildBins(role: GeometryRole, colorKey: ColorKey, tone: PointTone): ColorBins {
     const theme = THEME_MAP[this.themeId];
     const isLight = theme.isLight;
     const palette = COLOR_MAP[colorKey];
@@ -138,11 +168,14 @@ export class BotanicalColorLUT {
         : mixRgb(petalPrimary, [Math.round(petalPrimary[0] * 0.85), Math.round(petalPrimary[1] * 0.68), Math.round(petalPrimary[2] * 0.76)], 0.25);
     }
 
-    const bins: string[] = new Array<string>(SHADE_BINS);
+    const css: string[] = new Array<string>(SHADE_BINS);
+    const rgb: RGB01[] = new Array<RGB01>(SHADE_BINS);
     for (let i = 0; i < SHADE_BINS; i++) {
       const sh = SHADE_MIN + (i / (SHADE_BINS - 1)) * (SHADE_MAX - SHADE_MIN);
-      bins[i] = shadeRgb(baseRgb, sh, isLight);
+      const [r, g, b] = shadeRgbTuple(baseRgb, sh, isLight);
+      css[i] = `rgb(${r},${g},${b})`;
+      rgb[i] = [r / 255, g / 255, b / 255];
     }
-    return bins;
+    return { css, rgb };
   }
 }

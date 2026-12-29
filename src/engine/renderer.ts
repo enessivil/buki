@@ -27,6 +27,7 @@ import {
 } from './math3d';
 import { BotanicalColorLUT } from './paletteShader';
 import type { BotanicalPoint, BotanicalSegment, BouquetSceneGeometry } from './types';
+import { WebGLBouquetRenderer } from './webglBouquet';
 import { AtmosphereField } from './wind';
 
 export type InteractionMode = 'orbit' | 'draw' | 'arrange';
@@ -71,8 +72,10 @@ export class BouquetRenderer {
   private readonly atmosphere = new AtmosphereField();
   private readonly colorLUT: BotanicalColorLUT;
   private readonly callbacks: RendererCallbacks;
+  private readonly webgl: WebGLBouquetRenderer | null;
+  private readonly isMobile: boolean;
 
-  // Zero-allocation typed buffers for unified O(N) far-to-near depth sorting (points + velvet quads)
+  // Zero-allocation typed buffers for unified O(N) far-to-near depth sorting (Canvas 2D fallback)
   private bufCapacity = 0;
   private projX = new Float32Array(0);
   private projY = new Float32Array(0);
@@ -97,6 +100,7 @@ export class BouquetRenderer {
   private dpr = 1;
   private rafId = 0;
   private lastTimestamp = 0;
+  private lastRenderMs = 0;
   private elapsed = 0;
 
   private growth = 1;
@@ -143,11 +147,19 @@ export class BouquetRenderer {
     this.ctx = ctx;
     this.callbacks = callbacks;
     this.config = initialConfig;
+    this.isMobile =
+      (window.matchMedia?.('(pointer: coarse)').matches ?? false) ||
+      Math.min(window.screen?.width || 1200, window.screen?.height || 1200) <= 820;
     this.colorLUT = new BotanicalColorLUT(initialConfig.theme);
     this.scene = buildBouquetGeometry(initialConfig);
     this.camera.distance = getIdealCameraDistance(initialConfig.flowers.length);
     this.camera.targetDistance = this.camera.distance;
-    this.ensureSortBuffers(this.scene.points.length, this.scene.quads.length);
+    this.webgl = WebGLBouquetRenderer.create();
+    if (this.webgl) {
+      this.webgl.uploadScene(this.scene, initialConfig.theme, this.colorLUT);
+    } else {
+      this.ensureSortBuffers(this.scene.points.length, this.scene.quads.length);
+    }
     this.atmosphere.rebuild(initialConfig.particles, initialConfig.theme);
     this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
@@ -184,12 +196,18 @@ export class BouquetRenderer {
     const particlesChanged =
       prev.particles !== nextConfig.particles || prev.theme !== nextConfig.theme;
 
+    const themeChanged = prev.theme !== nextConfig.theme;
     this.config = nextConfig;
     this.colorLUT.setTheme(nextConfig.theme);
     if (geometryChanged) {
       this.scene = buildBouquetGeometry(nextConfig);
       this.camera.targetDistance = getIdealCameraDistance(nextConfig.flowers.length);
-      this.ensureSortBuffers(this.scene.points.length, this.scene.quads.length);
+      if (!this.webgl) {
+        this.ensureSortBuffers(this.scene.points.length, this.scene.quads.length);
+      }
+    }
+    if (this.webgl && (geometryChanged || themeChanged)) {
+      this.webgl.uploadScene(this.scene, nextConfig.theme, this.colorLUT);
     }
     if (particlesChanged) {
       this.atmosphere.rebuild(nextConfig.particles, nextConfig.theme);
@@ -463,6 +481,7 @@ export class BouquetRenderer {
     this.resizeObserver.disconnect();
     document.removeEventListener('visibilitychange', this.boundVisibility);
     window.removeEventListener('resize', this.boundResize);
+    this.webgl?.destroy();
   }
 
   /**
@@ -581,16 +600,24 @@ export class BouquetRenderer {
     const rect = this.canvas.getBoundingClientRect();
     this.width = Math.max(1, rect.width);
     this.height = Math.max(1, rect.height);
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // Cap DPR at 1.5 on phones/tablets: razor sharp on AMOLED while cutting pixel fill work ~44%
+    this.dpr = Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.5 : 2);
     this.canvas.width = Math.round(this.width * this.dpr);
     this.canvas.height = Math.round(this.height * this.dpr);
   }
 
   private start(): void {
     this.lastTimestamp = performance.now();
+    this.lastRenderMs = this.lastTimestamp;
     const loop = (now: number): void => {
       this.rafId = requestAnimationFrame(loop);
       if (this.paused) return;
+
+      // Calm 60 FPS pacing on 120Hz mobile screens (S23 FE / iPhone Pro) prevents thermal throttling
+      if (this.isMobile && now - this.lastRenderMs < 15.6) {
+        return;
+      }
+      this.lastRenderMs = now;
 
       const rawDt = (now - this.lastTimestamp) / 1000;
       this.lastTimestamp = now;
@@ -724,287 +751,334 @@ export class BouquetRenderer {
       ctx.fill();
     }
 
-    // 2. Project botanical points & velvet petal quads into unified zero-allocation depth buffers
-    const points = this.scene.points;
-    const quads = this.scene.quads;
-    this.ensureSortBuffers(points.length, quads.length);
-    this.silkBands.clear();
-
+    // 2. Render 3D Bouquet via hardware-accelerated WebGL2 GPU (with seamless Canvas 2D fallback!)
     const minDim = Math.min(width, height);
-    // Keep stipple grain silky & fine on 360px phones instead of oversized chunky blocks!
-    const viewportDotScale = clamp(minDim / 780, 0.56, 1.15);
+    const points = this.scene.points;
+    let renderedViaWebGL = false;
 
-    let minDepth = Infinity;
-    let maxDepth = -Infinity;
-    const pointActive = this.pointActive;
-    const quadActive = this.quadActive;
-    pointActive.fill(0, 0, points.length);
-    quadActive.fill(0, 0, quads.length);
+    if (this.webgl && this.webgl.isAvailable()) {
+      // 2a. Signature wispy silver silk filaments projected ONLY from the ~200 silkAnchor vertices
+      const silkAnchors = this.webgl.getSilkAnchorIndices();
+      if (silkAnchors.length > 1) {
+        this.drawSilkFilamentsSubset(
+          ctx,
+          points,
+          silkAnchors,
+          cam,
+          width,
+          height,
+          minDim,
+          sinY,
+          cosY,
+          sinP,
+          cosP,
+          growth,
+          windMul,
+          time,
+          theme.isLight,
+        );
+      }
 
-    for (let i = 0; i < points.length; i += qualityStep) {
-      const pt = points[i]!;
-      const p = smoothstep(pt.growthStart, pt.growthEnd, growth);
-      if (p <= 0.005) continue;
-
-      const unfold =
-        pt.role === 'petal' || pt.role === 'petalHighlight' || pt.role === 'core'
-          ? easeOutBack(p)
-          : easeOutCubic(p);
-
-      const pos = this.displaceVertex(
-        pt.x,
-        pt.y,
-        pt.z,
-        pt.anchorX,
-        pt.anchorY,
-        pt.anchorZ,
-        unfold,
-        pt.sway * windMul,
-        pt.phase,
+      // 2b. Render all quads + stalks/wrap/ribbon + 15k velvet stipple dots on GPU in 4 draw calls
+      const gust = this.atmosphere.getPointerGust();
+      const glDpr = recordHitBox ? this.dpr : 1;
+      renderedViaWebGL = this.webgl.render(
+        width,
+        height,
+        glDpr,
+        cam,
+        growth,
         time,
+        windMul,
+        this.reducedMotion,
+        gust.x,
+        gust.z,
+        this.config.theme,
       );
-      const proj = projectVec3(pos, cam, width, height, sinY, cosY, sinP, cosP);
-      if (!proj.visible) continue;
-
-      const shimmer = this.reducedMotion ? 1 : 0.93 + 0.07 * Math.sin(time * 2.4 + pt.phase);
-      const depthFade = clamp(1.3 - proj.depth * 0.08, 0.46, 1);
-      const rad = Math.max(
-        0.55,
-        pt.size * viewportDotScale * Math.min(proj.scale, 1.65) * (0.65 + 0.35 * p),
-      );
-
-      this.projX[i] = proj.sx;
-      this.projY[i] = proj.sy;
-      this.projRad[i] = rad;
-      this.projAlpha[i] = clamp(pt.alpha * p * depthFade * shimmer, 0.02, 1);
-      this.projDepth[i] = proj.depth;
-      pointActive[i] = 1;
-
-      if (proj.depth < minDepth) minDepth = proj.depth;
-      if (proj.depth > maxDepth) maxDepth = proj.depth;
-
-      if (pt.silkAnchor && p > 0.35) {
-        const band = Math.floor(proj.sy / 3.5);
-        let arr = this.silkBands.get(band);
-        if (!arr) {
-          arr = [];
-          this.silkBands.set(band, arr);
-        }
-        if (arr.length < 12) {
-          arr.push(i);
-        }
+      if (renderedViaWebGL) {
+        ctx.globalAlpha = 1;
+        ctx.drawImage(this.webgl.canvas, 0, 0, width, height);
       }
     }
 
-    for (let q = 0; q < quads.length; q++) {
-      const qd = quads[q]!;
-      const p = smoothstep(qd.growthStart, qd.growthEnd, growth);
-      if (p <= 0.01) continue;
+    if (!renderedViaWebGL) {
+      // Zero-allocation Canvas 2D fallback when WebGL2 is unavailable
+      const quads = this.scene.quads;
+      this.ensureSortBuffers(points.length, quads.length);
+      this.silkBands.clear();
 
-      const unfold =
-        qd.role === 'petal' || qd.role === 'petalHighlight' || qd.role === 'core'
-          ? easeOutBack(p)
-          : easeOutCubic(p);
+      // Keep stipple grain silky & fine on 360px phones instead of oversized chunky blocks!
+      const viewportDotScale = clamp(minDim / 780, 0.56, 1.15);
 
-      const pA = projectVec3(
-        this.displaceVertex(qd.ax, qd.ay, qd.az, qd.anchorX, qd.anchorY, qd.anchorZ, unfold, qd.sway * windMul, qd.phase, time),
-        cam, width, height, sinY, cosY, sinP, cosP,
-      );
-      const pB = projectVec3(
-        this.displaceVertex(qd.bx, qd.by, qd.bz, qd.anchorX, qd.anchorY, qd.anchorZ, unfold, qd.sway * windMul, qd.phase, time),
-        cam, width, height, sinY, cosY, sinP, cosP,
-      );
-      const pC = projectVec3(
-        this.displaceVertex(qd.cx, qd.cy, qd.cz, qd.anchorX, qd.anchorY, qd.anchorZ, unfold, qd.sway * windMul, qd.phase, time),
-        cam, width, height, sinY, cosY, sinP, cosP,
-      );
-      const pD = projectVec3(
-        this.displaceVertex(qd.dx, qd.dy, qd.dz, qd.anchorX, qd.anchorY, qd.anchorZ, unfold, qd.sway * windMul, qd.phase, time),
-        cam, width, height, sinY, cosY, sinP, cosP,
-      );
-      if (!pA.visible || !pB.visible || !pC.visible || !pD.visible) continue;
+      let minDepth = Infinity;
+      let maxDepth = -Infinity;
+      const pointActive = this.pointActive;
+      const quadActive = this.quadActive;
+      pointActive.fill(0, 0, points.length);
+      quadActive.fill(0, 0, quads.length);
 
-      // Bias quad depth infinitesimally farther (+0.018) so stipple freckles & velvet grain
-      // render crisply ON TOP of their own petal while rear petals still stay occluded behind front ones!
-      const avgD = (pA.depth + pB.depth + pC.depth + pD.depth) * 0.25 + 0.018;
-      const baseOff = q * 8;
-      this.quadCoords[baseOff] = pA.sx;
-      this.quadCoords[baseOff + 1] = pA.sy;
-      this.quadCoords[baseOff + 2] = pB.sx;
-      this.quadCoords[baseOff + 3] = pB.sy;
-      this.quadCoords[baseOff + 4] = pC.sx;
-      this.quadCoords[baseOff + 5] = pC.sy;
-      this.quadCoords[baseOff + 6] = pD.sx;
-      this.quadCoords[baseOff + 7] = pD.sy;
-      this.quadAlpha[q] = clamp(qd.alpha * p, 0.02, 1);
-      this.quadDepth[q] = avgD;
-      quadActive[q] = 1;
+      for (let i = 0; i < points.length; i += qualityStep) {
+        const pt = points[i]!;
+        const p = smoothstep(pt.growthStart, pt.growthEnd, growth);
+        if (p <= 0.005) continue;
 
-      if (avgD < minDepth) minDepth = avgD;
-      if (avgD > maxDepth) maxDepth = avgD;
-    }
+        const unfold =
+          pt.role === 'petal' || pt.role === 'petalHighlight' || pt.role === 'core'
+            ? easeOutBack(p)
+            : easeOutCubic(p);
 
-    // 2.5. Signature "Lily Point-Lines" wispy horizontal silver silk filaments weaving across stems & petals
-    if (this.silkBands.size > 0) {
-      ctx.save();
-      ctx.lineWidth = 0.65;
-      ctx.strokeStyle = theme.isLight ? '#7C6850' : '#E6EEFF';
-      const maxSpan = minDim * 0.34;
-      let linesDrawn = 0;
+        const pos = this.displaceVertex(
+          pt.x,
+          pt.y,
+          pt.z,
+          pt.anchorX,
+          pt.anchorY,
+          pt.anchorZ,
+          unfold,
+          pt.sway * windMul,
+          pt.phase,
+          time,
+        );
+        const proj = projectVec3(pos, cam, width, height, sinY, cosY, sinP, cosP);
+        if (!proj.visible) continue;
 
-      for (const bandIndices of this.silkBands.values()) {
-        if (bandIndices.length < 2) continue;
-        for (let a = 0; a < bandIndices.length - 1; a++) {
-          const ia = bandIndices[a]!;
-          const xa = this.projX[ia]!;
-          const ya = this.projY[ia]!;
-          for (let b = a + 1; b < bandIndices.length; b++) {
-            const ib = bandIndices[b]!;
-            const dx = Math.abs(this.projX[ib]! - xa);
-            if (dx < 14 || dx > maxSpan) continue;
-            const fade = 1 - dx / maxSpan;
-            ctx.globalAlpha =
-              (theme.isLight ? 0.14 : 0.21) *
-              (0.35 + 0.65 * fade) *
-              Math.min(this.projAlpha[ia]!, this.projAlpha[ib]!);
-            ctx.beginPath();
-            ctx.moveTo(xa, ya);
-            ctx.lineTo(this.projX[ib]!, this.projY[ib]!);
-            ctx.stroke();
-            linesDrawn += 1;
+        const shimmer = this.reducedMotion ? 1 : 0.93 + 0.07 * Math.sin(time * 2.4 + pt.phase);
+        const depthFade = clamp(1.3 - proj.depth * 0.08, 0.46, 1);
+        const rad = Math.max(
+          0.55,
+          pt.size * viewportDotScale * Math.min(proj.scale, 1.65) * (0.65 + 0.35 * p),
+        );
+
+        this.projX[i] = proj.sx;
+        this.projY[i] = proj.sy;
+        this.projRad[i] = rad;
+        this.projAlpha[i] = clamp(pt.alpha * p * depthFade * shimmer, 0.02, 1);
+        this.projDepth[i] = proj.depth;
+        pointActive[i] = 1;
+
+        if (proj.depth < minDepth) minDepth = proj.depth;
+        if (proj.depth > maxDepth) maxDepth = proj.depth;
+
+        if (pt.silkAnchor && p > 0.35) {
+          const band = Math.floor(proj.sy / 3.5);
+          let arr = this.silkBands.get(band);
+          if (!arr) {
+            arr = [];
+            this.silkBands.set(band, arr);
+          }
+          if (arr.length < 12) {
+            arr.push(i);
+          }
+        }
+      }
+
+      for (let q = 0; q < quads.length; q++) {
+        const qd = quads[q]!;
+        const p = smoothstep(qd.growthStart, qd.growthEnd, growth);
+        if (p <= 0.01) continue;
+
+        const unfold =
+          qd.role === 'petal' || qd.role === 'petalHighlight' || qd.role === 'core'
+            ? easeOutBack(p)
+            : easeOutCubic(p);
+
+        const pA = projectVec3(
+          this.displaceVertex(qd.ax, qd.ay, qd.az, qd.anchorX, qd.anchorY, qd.anchorZ, unfold, qd.sway * windMul, qd.phase, time),
+          cam, width, height, sinY, cosY, sinP, cosP,
+        );
+        const pB = projectVec3(
+          this.displaceVertex(qd.bx, qd.by, qd.bz, qd.anchorX, qd.anchorY, qd.anchorZ, unfold, qd.sway * windMul, qd.phase, time),
+          cam, width, height, sinY, cosY, sinP, cosP,
+        );
+        const pC = projectVec3(
+          this.displaceVertex(qd.cx, qd.cy, qd.cz, qd.anchorX, qd.anchorY, qd.anchorZ, unfold, qd.sway * windMul, qd.phase, time),
+          cam, width, height, sinY, cosY, sinP, cosP,
+        );
+        const pD = projectVec3(
+          this.displaceVertex(qd.dx, qd.dy, qd.dz, qd.anchorX, qd.anchorY, qd.anchorZ, unfold, qd.sway * windMul, qd.phase, time),
+          cam, width, height, sinY, cosY, sinP, cosP,
+        );
+        if (!pA.visible || !pB.visible || !pC.visible || !pD.visible) continue;
+
+        const avgD = (pA.depth + pB.depth + pC.depth + pD.depth) * 0.25 + 0.018;
+        const baseOff = q * 8;
+        this.quadCoords[baseOff] = pA.sx;
+        this.quadCoords[baseOff + 1] = pA.sy;
+        this.quadCoords[baseOff + 2] = pB.sx;
+        this.quadCoords[baseOff + 3] = pB.sy;
+        this.quadCoords[baseOff + 4] = pC.sx;
+        this.quadCoords[baseOff + 5] = pC.sy;
+        this.quadCoords[baseOff + 6] = pD.sx;
+        this.quadCoords[baseOff + 7] = pD.sy;
+        this.quadAlpha[q] = clamp(qd.alpha * p, 0.02, 1);
+        this.quadDepth[q] = avgD;
+        quadActive[q] = 1;
+
+        if (avgD < minDepth) minDepth = avgD;
+        if (avgD > maxDepth) maxDepth = avgD;
+      }
+
+      if (this.silkBands.size > 0) {
+        ctx.save();
+        ctx.lineWidth = 0.65;
+        ctx.strokeStyle = theme.isLight ? '#7C6850' : '#E6EEFF';
+        const maxSpan = minDim * 0.34;
+        let linesDrawn = 0;
+
+        for (const bandIndices of this.silkBands.values()) {
+          if (bandIndices.length < 2) continue;
+          for (let a = 0; a < bandIndices.length - 1; a++) {
+            const ia = bandIndices[a]!;
+            const xa = this.projX[ia]!;
+            const ya = this.projY[ia]!;
+            for (let b = a + 1; b < bandIndices.length; b++) {
+              const ib = bandIndices[b]!;
+              const dx = Math.abs(this.projX[ib]! - xa);
+              if (dx < 14 || dx > maxSpan) continue;
+              const fade = 1 - dx / maxSpan;
+              ctx.globalAlpha =
+                (theme.isLight ? 0.14 : 0.21) *
+                (0.35 + 0.65 * fade) *
+                Math.min(this.projAlpha[ia]!, this.projAlpha[ib]!);
+              ctx.beginPath();
+              ctx.moveTo(xa, ya);
+              ctx.lineTo(this.projX[ib]!, this.projY[ib]!);
+              ctx.stroke();
+              linesDrawn += 1;
+              if (linesDrawn > 380) break;
+            }
             if (linesDrawn > 380) break;
           }
           if (linesDrawn > 380) break;
         }
-        if (linesDrawn > 380) break;
-      }
-      ctx.restore();
-    }
-
-    // 3. Render structural 3D segments (wrap cone, silk ribbon bow, continuous shaded stalks)
-    const segments = this.scene.segments;
-    for (let i = 0; i < segments.length; i += qualityStep) {
-      const seg = segments[i]!;
-      const p = smoothstep(seg.growthStart, seg.growthEnd, growth);
-      if (p <= 0.005) continue;
-
-      const unfold =
-        seg.role === 'petal' || seg.role === 'petalHighlight' || seg.role === 'core'
-          ? easeOutBack(p)
-          : easeOutCubic(p);
-
-      const posA = this.displaceVertex(
-        seg.ax,
-        seg.ay,
-        seg.az,
-        seg.anchorX,
-        seg.anchorY,
-        seg.anchorZ,
-        unfold,
-        seg.swayA * windMul,
-        seg.phase,
-        time,
-      );
-      const posB = this.displaceVertex(
-        seg.bx,
-        seg.by,
-        seg.bz,
-        seg.anchorX,
-        seg.anchorY,
-        seg.anchorZ,
-        unfold,
-        seg.swayB * windMul,
-        seg.phase,
-        time,
-      );
-
-      const projA = projectVec3(posA, cam, width, height, sinY, cosY, sinP, cosP);
-      const projB = projectVec3(posB, cam, width, height, sinY, cosY, sinP, cosP);
-      if (!projA.visible || !projB.visible) continue;
-
-      const avgDepth = (projA.depth + projB.depth) * 0.5;
-      const depthFade = clamp(1.24 - avgDepth * 0.09, 0.32, 1);
-
-      ctx.strokeStyle = this.resolveRoleColor(seg.role, seg.color, this.config.theme);
-      ctx.globalAlpha = seg.alpha * p * depthFade * (theme.isLight ? 0.85 : 0.82);
-      ctx.lineWidth = Math.max(0.45, seg.width * viewportDotScale * Math.min(projA.scale, 1.55));
-      ctx.beginPath();
-      ctx.moveTo(projA.sx, projA.sy);
-      ctx.lineTo(projB.sx, projB.sy);
-      ctx.stroke();
-    }
-
-    // 4. Unified 128-bucket far-to-near depth-sorted Velvet Petal Quads + Pointillist Grain!
-    if (minDepth <= maxDepth) {
-      this.bucketHead.fill(-1);
-      const depthSpan = Math.max(0.001, maxDepth - minDepth);
-      const bucketCount = this.bucketHead.length;
-      const pCount = points.length;
-
-      // Insert quads first so within the same bucket, quads draw BEFORE their surface stipple points
-      for (let q = 0; q < quads.length; q++) {
-        if (!quadActive[q]) continue;
-        const norm = (maxDepth - this.quadDepth[q]!) / depthSpan;
-        const b = Math.min(bucketCount - 1, Math.max(0, (norm * (bucketCount - 1)) | 0));
-        const itemId = pCount + q;
-        this.bucketNext[itemId] = this.bucketHead[b]!;
-        this.bucketHead[b] = itemId;
+        ctx.restore();
       }
 
-      for (let i = 0; i < pCount; i += qualityStep) {
-        if (!pointActive[i]) continue;
-        const norm = (maxDepth - this.projDepth[i]!) / depthSpan;
-        const b = Math.min(bucketCount - 1, Math.max(0, (norm * (bucketCount - 1)) | 0));
-        this.bucketNext[i] = this.bucketHead[b]!;
-        this.bucketHead[b] = i;
+      const segments = this.scene.segments;
+      for (let i = 0; i < segments.length; i += qualityStep) {
+        const seg = segments[i]!;
+        const p = smoothstep(seg.growthStart, seg.growthEnd, growth);
+        if (p <= 0.005) continue;
+
+        const unfold =
+          seg.role === 'petal' || seg.role === 'petalHighlight' || seg.role === 'core'
+            ? easeOutBack(p)
+            : easeOutCubic(p);
+
+        const posA = this.displaceVertex(
+          seg.ax,
+          seg.ay,
+          seg.az,
+          seg.anchorX,
+          seg.anchorY,
+          seg.anchorZ,
+          unfold,
+          seg.swayA * windMul,
+          seg.phase,
+          time,
+        );
+        const posB = this.displaceVertex(
+          seg.bx,
+          seg.by,
+          seg.bz,
+          seg.anchorX,
+          seg.anchorY,
+          seg.anchorZ,
+          unfold,
+          seg.swayB * windMul,
+          seg.phase,
+          time,
+        );
+
+        const projA = projectVec3(posA, cam, width, height, sinY, cosY, sinP, cosP);
+        const projB = projectVec3(posB, cam, width, height, sinY, cosY, sinP, cosP);
+        if (!projA.visible || !projB.visible) continue;
+
+        const avgDepth = (projA.depth + projB.depth) * 0.5;
+        const depthFade = clamp(1.24 - avgDepth * 0.09, 0.32, 1);
+
+        ctx.strokeStyle = this.resolveRoleColor(seg.role, seg.color, this.config.theme);
+        ctx.globalAlpha = seg.alpha * p * depthFade * (theme.isLight ? 0.85 : 0.82);
+        ctx.lineWidth = Math.max(0.45, seg.width * viewportDotScale * Math.min(projA.scale, 1.55));
+        ctx.beginPath();
+        ctx.moveTo(projA.sx, projA.sy);
+        ctx.lineTo(projB.sx, projB.sy);
+        ctx.stroke();
       }
 
-      for (let b = 0; b < bucketCount; b++) {
-        // Because bucketHead is LIFO, first pass draws quads in bucket, second pass draws points in bucket!
-        let idx = this.bucketHead[b]!;
-        while (idx !== -1) {
-          if (idx >= pCount) {
-            const q = idx - pCount;
-            const qd = quads[q]!;
-            const o = q * 8;
-            const col = this.colorLUT.resolve(qd.role, qd.color, qd.tone, qd.shade);
-            ctx.fillStyle = col;
-            ctx.strokeStyle = col;
-            ctx.lineWidth = 0.65;
-            ctx.globalAlpha = this.quadAlpha[q]!;
-            ctx.beginPath();
-            ctx.moveTo(this.quadCoords[o]!, this.quadCoords[o + 1]!);
-            ctx.lineTo(this.quadCoords[o + 2]!, this.quadCoords[o + 3]!);
-            ctx.lineTo(this.quadCoords[o + 4]!, this.quadCoords[o + 5]!);
-            ctx.lineTo(this.quadCoords[o + 6]!, this.quadCoords[o + 7]!);
-            ctx.closePath();
-            ctx.fill();
-            ctx.stroke();
-          }
-          idx = this.bucketNext[idx]!;
+      if (minDepth <= maxDepth) {
+        this.bucketHead.fill(-1);
+        const depthSpan = Math.max(0.001, maxDepth - minDepth);
+        const bucketCount = this.bucketHead.length;
+        const pCount = points.length;
+
+        for (let q = 0; q < quads.length; q++) {
+          if (!quadActive[q]) continue;
+          const norm = (maxDepth - this.quadDepth[q]!) / depthSpan;
+          const b = Math.min(bucketCount - 1, Math.max(0, (norm * (bucketCount - 1)) | 0));
+          const itemId = pCount + q;
+          this.bucketNext[itemId] = this.bucketHead[b]!;
+          this.bucketHead[b] = itemId;
         }
 
-        idx = this.bucketHead[b]!;
-        while (idx !== -1) {
-          if (idx < pCount) {
-            const pt = points[idx]!;
-            const sx = this.projX[idx]!;
-            const sy = this.projY[idx]!;
-            const rad = this.projRad[idx]!;
+        for (let i = 0; i < pCount; i += qualityStep) {
+          if (!pointActive[i]) continue;
+          const norm = (maxDepth - this.projDepth[i]!) / depthSpan;
+          const b = Math.min(bucketCount - 1, Math.max(0, (norm * (bucketCount - 1)) | 0));
+          this.bucketNext[i] = this.bucketHead[b]!;
+          this.bucketHead[b] = i;
+        }
 
-            ctx.fillStyle = this.colorLUT.resolve(pt.role, pt.color, pt.tone ?? 'base', pt.shade ?? 1);
-            ctx.globalAlpha = this.projAlpha[idx]!;
-
-            if (rad < 1.15) {
-              const d = rad * 2;
-              ctx.fillRect(sx - rad, sy - rad, d, d);
-            } else {
+        let lastFill = '';
+        for (let b = 0; b < bucketCount; b++) {
+          let idx = this.bucketHead[b]!;
+          while (idx !== -1) {
+            if (idx >= pCount) {
+              const q = idx - pCount;
+              const qd = quads[q]!;
+              const o = q * 8;
+              const col = this.colorLUT.resolve(qd.role, qd.color, qd.tone, qd.shade);
+              if (col !== lastFill) {
+                ctx.fillStyle = col;
+                lastFill = col;
+              }
+              ctx.globalAlpha = this.quadAlpha[q]!;
               ctx.beginPath();
-              ctx.arc(sx, sy, rad, 0, Math.PI * 2);
+              ctx.moveTo(this.quadCoords[o]!, this.quadCoords[o + 1]!);
+              ctx.lineTo(this.quadCoords[o + 2]!, this.quadCoords[o + 3]!);
+              ctx.lineTo(this.quadCoords[o + 4]!, this.quadCoords[o + 5]!);
+              ctx.lineTo(this.quadCoords[o + 6]!, this.quadCoords[o + 7]!);
+              ctx.closePath();
               ctx.fill();
             }
+            idx = this.bucketNext[idx]!;
           }
-          idx = this.bucketNext[idx]!;
+
+          idx = this.bucketHead[b]!;
+          while (idx !== -1) {
+            if (idx < pCount) {
+              const pt = points[idx]!;
+              const sx = this.projX[idx]!;
+              const sy = this.projY[idx]!;
+              const rad = this.projRad[idx]!;
+              const col = this.colorLUT.resolve(pt.role, pt.color, pt.tone ?? 'base', pt.shade ?? 1);
+              if (col !== lastFill) {
+                ctx.fillStyle = col;
+                lastFill = col;
+              }
+              ctx.globalAlpha = this.projAlpha[idx]!;
+
+              if (rad < 1.35) {
+                const d = rad * 2;
+                ctx.fillRect(sx - rad, sy - rad, d, d);
+              } else {
+                ctx.beginPath();
+                ctx.arc(sx, sy, rad, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+            idx = this.bucketNext[idx]!;
+          }
         }
       }
     }
@@ -1078,6 +1152,88 @@ export class BouquetRenderer {
       windGlobal.x,
       cam.zoom,
     );
+  }
+
+  private drawSilkFilamentsSubset(
+    ctx: CanvasRenderingContext2D,
+    points: readonly BotanicalPoint[],
+    silkAnchorIndices: readonly number[],
+    cam: Camera3D,
+    width: number,
+    height: number,
+    minDim: number,
+    sinY: number,
+    cosY: number,
+    sinP: number,
+    cosP: number,
+    growth: number,
+    windMul: number,
+    time: number,
+    isLight: boolean,
+  ): void {
+    const bands = new Map<number, Array<{ x: number; y: number; a: number }>>();
+    for (let k = 0; k < silkAnchorIndices.length; k++) {
+      const pt = points[silkAnchorIndices[k]!]!;
+      const p = smoothstep(pt.growthStart, pt.growthEnd, growth);
+      if (p <= 0.35) continue;
+      const unfold =
+        pt.role === 'petal' || pt.role === 'petalHighlight' || pt.role === 'core'
+          ? easeOutBack(p)
+          : easeOutCubic(p);
+      const pos = this.displaceVertex(
+        pt.x,
+        pt.y,
+        pt.z,
+        pt.anchorX,
+        pt.anchorY,
+        pt.anchorZ,
+        unfold,
+        pt.sway * windMul,
+        pt.phase,
+        time,
+      );
+      const proj = projectVec3(pos, cam, width, height, sinY, cosY, sinP, cosP);
+      if (!proj.visible) continue;
+      const depthFade = clamp(1.3 - proj.depth * 0.08, 0.46, 1);
+      const band = Math.floor(proj.sy / 3.5);
+      let arr = bands.get(band);
+      if (!arr) {
+        arr = [];
+        bands.set(band, arr);
+      }
+      if (arr.length < 6) {
+        arr.push({ x: proj.sx, y: proj.sy, a: clamp(pt.alpha * p * depthFade, 0.05, 1) });
+      }
+    }
+
+    if (bands.size === 0) return;
+
+    ctx.save();
+    ctx.lineWidth = 0.55;
+    ctx.strokeStyle = isLight ? '#7C6850' : '#DCE8FF';
+    ctx.globalAlpha = isLight ? 0.075 : 0.11;
+    const maxSpan = minDim * 0.28;
+    let linesDrawn = 0;
+
+    // Single batched path connecting only adjacent sorted horizontal neighbors (prevents thick overlap bars)
+    ctx.beginPath();
+    for (const bandPts of bands.values()) {
+      if (bandPts.length < 2) continue;
+      bandPts.sort((a, b) => a.x - b.x);
+      for (let i = 0; i < bandPts.length - 1; i++) {
+        const pa = bandPts[i]!;
+        const pb = bandPts[i + 1]!;
+        const dx = pb.x - pa.x;
+        if (dx < 16 || dx > maxSpan) continue;
+        ctx.moveTo(pa.x, pa.y);
+        ctx.lineTo(pb.x, pb.y);
+        linesDrawn += 1;
+        if (linesDrawn >= 220) break;
+      }
+      if (linesDrawn >= 220) break;
+    }
+    ctx.stroke();
+    ctx.restore();
   }
 
   private drawRibbonTag(

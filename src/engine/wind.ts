@@ -109,6 +109,10 @@ export class AtmosphereField {
     }
   }
 
+  public getPointerGust(): WindSample {
+    return { x: this.pointerGustX, z: this.pointerGustZ };
+  }
+
   public sampleWind(time: number, phase = 0): WindSample {
     const baseX =
       Math.sin(time * 0.95 + phase * 0.7) * 0.068 +

@@ -58,6 +58,14 @@ export class ConservatoryBackdrop {
   private readonly fronds: FrondBranch[] = [];
   private readonly paperSpecks: PaperSpeck[] = [];
 
+  // Pre-rendered static conservatory backdrop cache (1 drawImage blit/frame instead of 150+ paths)
+  private cacheCanvas: HTMLCanvasElement | null = null;
+  private cacheTheme: ThemeId | null = null;
+  private cacheWidth = 0;
+  private cacheHeight = 0;
+  private cacheMargin = 0;
+  private readonly bokehSprites = new Map<string, HTMLCanvasElement>();
+
   constructor() {
     const rng = createRng(48271);
 
@@ -139,7 +147,6 @@ export class ConservatoryBackdrop {
     time: number,
     reducedMotion: boolean,
   ): void {
-    const theme = THEME_MAP[themeId];
     const minDim = Math.min(width, height);
     const anchorY = height * getBouquetVerticalAnchor(width, height);
     const motion = reducedMotion ? 0 : 1;
@@ -148,56 +155,151 @@ export class ConservatoryBackdrop {
     const parallaxX = Math.sin(cam.yaw) * Math.min(28, width * 0.025);
     const parallaxY = cam.pitch * Math.min(20, height * 0.022);
 
-    // 1. Rich multi-stop base backdrop gradient
-    const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+    // 1. Blit pre-rendered static conservatory world in 1 single GPU texture copy (with live parallax!)
+    this.ensureStaticCache(width, height, themeId);
+    if (this.cacheCanvas) {
+      const m = this.cacheMargin;
+      const shiftX = Math.max(-m + 2, Math.min(m - 2, -parallaxX * 0.58));
+      const shiftY = Math.max(-m + 2, Math.min(m - 2, -parallaxY * 0.45));
+      ctx.drawImage(
+        this.cacheCanvas,
+        -m + shiftX,
+        -m + shiftY,
+        width + m * 2,
+        height + m * 2,
+      );
+    }
+
+    // 2. Ultra-lightweight live animated accents only (stars, aurora ribbons, or bokeh sprites)
+    if (themeId === 'night') {
+      this.drawStarfield(ctx, width, height, parallaxX, parallaxY, time, motion, '#E8F0FF', 0.85);
+    } else if (themeId === 'aurora') {
+      this.drawAuroraRibbons(ctx, width, height, parallaxY, time, motion);
+      this.drawStarfield(ctx, width, height, parallaxX, parallaxY, time, motion, '#D8F4FF', 0.95);
+    } else if (themeId === 'velvet') {
+      this.drawVelvetBokeh(ctx, width, height, minDim, parallaxX, parallaxY, time, motion);
+    } else {
+      // Subtle paper plate hairline frame stays crisp at exact viewport edges
+      const inset = width < 640 ? 7 : 12;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(104, 82, 52, 0.13)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(inset, inset, width - inset * 2, height - inset * 2);
+      ctx.restore();
+    }
+
+    // Suppress unused variable warning for anchorY (used inside static cache bake)
+    void anchorY;
+  }
+
+  private ensureStaticCache(width: number, height: number, themeId: ThemeId): void {
+    const rw = Math.max(1, Math.round(width));
+    const rh = Math.max(1, Math.round(height));
+    if (
+      this.cacheCanvas &&
+      this.cacheTheme === themeId &&
+      this.cacheWidth === rw &&
+      this.cacheHeight === rh
+    ) {
+      return;
+    }
+
+    const margin = Math.min(36, Math.round(Math.max(rw, rh) * 0.035));
+    const canvas = this.cacheCanvas ?? document.createElement('canvas');
+    // Static background only contains soft gradients & silhouettes — 1x logical resolution is
+    // razor clean and uses 4x less GPU memory than 2x retina!
+    canvas.width = rw + margin * 2;
+    canvas.height = rh + margin * 2;
+    const cctx = canvas.getContext('2d', { alpha: false });
+    if (!cctx) return;
+
+    this.cacheCanvas = canvas;
+    this.cacheTheme = themeId;
+    this.cacheWidth = rw;
+    this.cacheHeight = rh;
+    this.cacheMargin = margin;
+
+    const theme = THEME_MAP[themeId];
+    const minDim = Math.min(rw, rh);
+    const anchorY = rh * getBouquetVerticalAnchor(rw, rh);
+
+    cctx.save();
+    // Fill oversized bleed area first so parallax edges never show gaps
+    const bgGrad = cctx.createLinearGradient(0, 0, 0, canvas.height);
     bgGrad.addColorStop(0, theme.bgTop);
     bgGrad.addColorStop(0.58, theme.bgBottom);
     bgGrad.addColorStop(1, theme.isLight ? '#EAD5A4' : darkenBottom(themeId));
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, width, height);
+    cctx.fillStyle = bgGrad;
+    cctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // 2. Theme-specific architectural world & atmospheric depth
+    cctx.translate(margin, margin);
+
     if (themeId === 'night') {
-      this.drawNightConservatory(ctx, width, height, minDim, anchorY, parallaxX, parallaxY, time, motion);
+      this.drawNightConservatory(cctx, rw, rh, minDim, anchorY, 0, 0, 0, 0);
     } else if (themeId === 'paper') {
-      this.drawPaperHerbarium(ctx, width, height, minDim, anchorY, parallaxX, parallaxY, time, motion);
+      this.drawPaperHerbarium(cctx, rw, rh, minDim, anchorY, 0, 0, 0, 0);
     } else if (themeId === 'aurora') {
-      this.drawAuroraObservatory(ctx, width, height, minDim, anchorY, parallaxX, parallaxY, time, motion);
+      this.drawAuroraObservatory(cctx, rw, rh, minDim, anchorY, 0, 0, 0, 0);
     } else {
-      this.drawVelvetSalon(ctx, width, height, minDim, anchorY, parallaxX, parallaxY, time, motion);
+      this.drawVelvetSalon(cctx, rw, rh, anchorY, 0, 0, 0, 0);
     }
 
-    // 3. Central botanical glow aura framing the bouquet
-    const aura = ctx.createRadialGradient(
-      width * 0.5,
+    // Central botanical glow aura framing the bouquet
+    const aura = cctx.createRadialGradient(
+      rw * 0.5,
       anchorY - minDim * 0.03,
       14,
-      width * 0.5,
+      rw * 0.5,
       anchorY,
       minDim * 0.66,
     );
     aura.addColorStop(0, theme.ambientGlow);
     aura.addColorStop(0.55, theme.isLight ? 'rgba(255, 248, 226, 0.14)' : 'rgba(130, 155, 220, 0.05)');
     aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = aura;
-    ctx.fillRect(0, 0, width, height);
+    cctx.fillStyle = aura;
+    cctx.fillRect(-margin, -margin, canvas.width, canvas.height);
 
-    // 4. Grounded elliptical stage reflection / light pool beneath the bouquet stems
-    this.drawStageLightPool(ctx, width, height, minDim, anchorY, themeId);
+    // Grounded elliptical stage reflection / light pool beneath bouquet stems
+    this.drawStageLightPool(cctx, rw, rh, minDim, anchorY, themeId);
 
-    // 5. Soft peripheral cinematic vignette (draws focus gracefully to center)
-    const vig = ctx.createRadialGradient(
-      width * 0.5,
-      height * 0.48,
-      Math.max(width, height) * 0.28,
-      width * 0.5,
-      height * 0.5,
-      Math.max(width, height) * 0.76,
+    // Soft peripheral cinematic vignette
+    const vig = cctx.createRadialGradient(
+      rw * 0.5,
+      rh * 0.48,
+      Math.max(rw, rh) * 0.28,
+      rw * 0.5,
+      rh * 0.5,
+      Math.max(rw, rh) * 0.78,
     );
     vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
     vig.addColorStop(1, theme.isLight ? 'rgba(134, 102, 56, 0.16)' : 'rgba(4, 6, 14, 0.46)');
-    ctx.fillStyle = vig;
-    ctx.fillRect(0, 0, width, height);
+    cctx.fillStyle = vig;
+    cctx.fillRect(-margin, -margin, canvas.width, canvas.height);
+    cctx.restore();
+  }
+
+  private getBokehSprite(rgbCsv: string): HTMLCanvasElement {
+    const existing = this.bokehSprites.get(rgbCsv);
+    if (existing) return existing;
+    const size = 96;
+    const half = size * 0.5;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const bctx = c.getContext('2d');
+    if (bctx) {
+      const g = bctx.createRadialGradient(half, half, half * 0.12, half, half, half);
+      g.addColorStop(0, `rgba(${rgbCsv}, 0.58)`);
+      g.addColorStop(0.68, `rgba(${rgbCsv}, 0.36)`);
+      g.addColorStop(0.88, `rgba(${rgbCsv}, 0.52)`);
+      g.addColorStop(1, `rgba(${rgbCsv}, 0)`);
+      bctx.fillStyle = g;
+      bctx.beginPath();
+      bctx.arc(half, half, half, 0, Math.PI * 2);
+      bctx.fill();
+    }
+    this.bokehSprites.set(rgbCsv, c);
+    return c;
   }
 
   private drawNightConservatory(
@@ -239,8 +341,7 @@ export class ConservatoryBackdrop {
     ctx.fillStyle = mistB;
     ctx.fillRect(0, 0, width, height);
 
-    // Twinkling night sky stars visible through conservatory glass roof
-    this.drawStarfield(ctx, width, height, px, py, time, motion, '#E8F0FF', 0.85);
+    // Twinkling night sky stars are painted dynamically on top of the cached plate
 
     // Subtle luminous crescent moon nestled cleanly in upper-right conservatory bay
     const moonX = width * (width < 600 ? 0.68 : 0.77) - px * 0.7;
@@ -362,23 +463,12 @@ export class ConservatoryBackdrop {
 
     // Pressed botanical fern silhouettes tucked gently in outer corners
     this.drawBotanicalSilhouettes(ctx, width, height, px * 0.6, time, motion, 'rgba(84, 114, 72, 0.45)', 'rgba(154, 112, 76, 0.35)');
-
-    // Subtle Parisian editorial hairline frame around the stationery plate
-    const inset = width < 640 ? 7 : 12;
-    ctx.save();
-    ctx.strokeStyle = 'rgba(104, 82, 52, 0.13)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(inset, inset, width - inset * 2, height - inset * 2);
-    ctx.restore();
   }
 
-  private drawAuroraObservatory(
+  private drawAuroraRibbons(
     ctx: CanvasRenderingContext2D,
     width: number,
     height: number,
-    minDim: number,
-    anchorY: number,
-    px: number,
     py: number,
     time: number,
     motion: number,
@@ -394,7 +484,7 @@ export class ConservatoryBackdrop {
     ctx.save();
     for (let rIdx = 0; rIdx < ribbons.length; rIdx++) {
       const rb = ribbons[rIdx]!;
-      const steps = 28;
+      const steps = 16;
       const topPts: Array<[number, number]> = [];
       const botPts: Array<[number, number]> = [];
       for (let i = 0; i <= steps; i++) {
@@ -428,11 +518,20 @@ export class ConservatoryBackdrop {
       ctx.fill();
     }
     ctx.restore();
+  }
 
-    // Crisp northern starfield + delicate constellation lines
-    this.drawStarfield(ctx, width, height, px, py, time, motion, '#D8F4FF', 0.95);
-
-    // Celestial astrolabe observatory rings framing the bouquet
+  private drawAuroraObservatory(
+    ctx: CanvasRenderingContext2D,
+    width: number,
+    height: number,
+    minDim: number,
+    anchorY: number,
+    px: number,
+    py: number,
+    time: number,
+    motion: number,
+  ): void {
+    // Celestial astrolabe observatory rings framing the bouquet (stars + aurora curtains draw live)
     ctx.save();
     const cx = width * 0.5 - px * 0.25;
     const cy = anchorY - minDim * 0.02 - py * 0.2;
@@ -451,11 +550,37 @@ export class ConservatoryBackdrop {
     this.drawBotanicalSilhouettes(ctx, width, height, px, time, motion, '#08182C', '#123152');
   }
 
-  private drawVelvetSalon(
+  private drawVelvetBokeh(
     ctx: CanvasRenderingContext2D,
     width: number,
     height: number,
     minDim: number,
+    px: number,
+    py: number,
+    time: number,
+    motion: number,
+  ): void {
+    // Dreamy multi-depth candlelit rose-gold & amber bokeh orbs via pre-rendered sprites (0 per-frame gradients!)
+    const t = time * motion;
+    ctx.save();
+    for (const orb of this.bokeh) {
+      const ox = ((orb.x + t * orb.speedX) % 1 + 1) % 1;
+      const oy = ((orb.y + t * orb.speedY) % 1 + 1) % 1;
+      const sx = ox * width - px * orb.depth;
+      const sy = oy * height - py * orb.depth;
+      const pulse = 0.8 + 0.2 * Math.sin(t * 1.4 + orb.phase);
+      const rad = orb.r * (minDim / 820 + 0.28);
+      const sprite = this.getBokehSprite(orb.color);
+      ctx.globalAlpha = orb.alpha * pulse;
+      ctx.drawImage(sprite, sx - rad, sy - rad, rad * 2, rad * 2);
+    }
+    ctx.restore();
+  }
+
+  private drawVelvetSalon(
+    ctx: CanvasRenderingContext2D,
+    width: number,
+    height: number,
     anchorY: number,
     px: number,
     py: number,
@@ -479,30 +604,6 @@ export class ConservatoryBackdrop {
 
     // Subtle arched velvet gallery alcove behind bouquet
     this.drawConservatoryArches(ctx, width, height, px * 0.7, py * 0.7, 'rgba(255, 206, 222, 0.11)', 'rgba(255, 206, 222, 0.04)');
-
-    // Dreamy multi-depth candlelit rose-gold & amber bokeh orbs
-    const t = time * motion;
-    ctx.save();
-    for (const orb of this.bokeh) {
-      const ox = ((orb.x + t * orb.speedX) % 1 + 1) % 1;
-      const oy = ((orb.y + t * orb.speedY) % 1 + 1) % 1;
-      const sx = ox * width - px * orb.depth;
-      const sy = oy * height - py * orb.depth;
-      const pulse = 0.8 + 0.2 * Math.sin(t * 1.4 + orb.phase);
-      const rad = orb.r * (minDim / 820 + 0.28);
-
-      const g = ctx.createRadialGradient(sx, sy, rad * 0.15, sx, sy, rad);
-      g.addColorStop(0, `rgba(${orb.color}, ${orb.alpha * 0.75 * pulse})`);
-      g.addColorStop(0.76, `rgba(${orb.color}, ${orb.alpha * 0.55 * pulse})`);
-      g.addColorStop(0.92, `rgba(${orb.color}, ${orb.alpha * 1.15 * pulse})`);
-      g.addColorStop(1, `rgba(${orb.color}, 0)`);
-
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(sx, sy, rad, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
 
     this.drawBotanicalSilhouettes(ctx, width, height, px, time, motion, '#1B0A16', '#331426');
   }
