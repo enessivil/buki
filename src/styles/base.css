@@ -532,6 +532,28 @@ textarea:focus-visible {
   }
 }
 
+/* Story Video Ready Preview Modal */
+.video-ready-card {
+  max-width: 390px;
+  align-items: center;
+  text-align: center;
+}
+
+.video-preview-player {
+  width: min(230px, 62vw);
+  aspect-ratio: 9 / 16;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: #090d1a;
+  object-fit: cover;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34);
+}
+
+.video-ready-actions {
+  justify-content: center;
+  width: 100%;
+}
+
 /* Mobile & touch GPU thermal relief: lighter frosted blur over live 3D canvas keeps phones cool */
 @media (max-width: 768px), (pointer: coarse) {
   .btn,

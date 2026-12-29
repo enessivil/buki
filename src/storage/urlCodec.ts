@@ -513,10 +513,14 @@ async function decompressDeflateRawBounded(
  */
 export async function encodeBouquetPayload(payload: BouquetPayload): Promise<string> {
   const binary = encodePayloadBinaryV2(payload);
-  const compressed = await compressDeflateRaw(binary);
 
-  if (compressed && compressed.length < binary.length) {
-    return `c2.${bytesToBase64Url(compressed)}`;
+  // Prefer universal `b2.` (decodes on every browser including older iOS/Safari < 16.4
+  // without needing DecompressionStream) unless deflate saves substantial length on huge notes/drawings.
+  if (binary.length > 220) {
+    const compressed = await compressDeflateRaw(binary);
+    if (compressed && compressed.length < binary.length * 0.86) {
+      return `c2.${bytesToBase64Url(compressed)}`;
+    }
   }
   return `b2.${bytesToBase64Url(binary)}`;
 }

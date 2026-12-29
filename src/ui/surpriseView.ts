@@ -11,6 +11,7 @@ import {
   ICONS,
   showToast,
 } from './dom';
+import { downloadDataUrlPng, openVideoReadyModal } from './fileExport';
 import { openLegalModal } from './legalModal';
 import { createZoomControls, type ZoomControlsHandle } from './zoomControls';
 
@@ -98,10 +99,7 @@ export class SurpriseView {
         floriographyHeadline: '',
       });
       if (!dataUrl) return;
-      const a = document.createElement('a');
-      a.href = dataUrl;
-      a.download = `buki-hatira-${format}.png`;
-      a.click();
+      downloadDataUrlPng(dataUrl, `buki-hatira-${format}.png`);
       showToast(format === 'story' ? '9:16 Story hatıra kartı indirildi!' : 'Kare hatıra kartı indirildi!');
     };
 
@@ -119,9 +117,9 @@ export class SurpriseView {
           videoBtn.disabled = true;
           videoBtn.classList.add('is-recording');
           videoLabel.textContent = '%0';
-          showToast('9:16 canlı Story videosu hazırlanıyor (~6 sn)...');
+          showToast('9:16 canlı Story videosu hazırlanıyor (~5 sn)...');
           try {
-            const { blob, extension } = await this.renderer.recordStoryVideo({
+            const { blob, extension, fps, durationSec } = await this.renderer.recordStoryVideo({
               note: payload.note,
               recipientName: payload.recipientName,
               senderName: payload.senderName,
@@ -129,13 +127,14 @@ export class SurpriseView {
                 videoLabel.textContent = `%${pct}`;
               },
             });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `buki-hatira-story.${extension}`;
-            a.click();
-            window.setTimeout(() => URL.revokeObjectURL(url), 4000);
-            showToast(`9:16 Story videosu (.${extension}) indirildi!`);
+            openVideoReadyModal({
+              blob,
+              filename: `buki-hatira-story.${extension}`,
+              extension,
+              fps,
+              durationSec,
+              title: payload.recipientName ? `${payload.recipientName} için Buki` : 'Buki — Solmayan Buket',
+            });
           } catch (err) {
             showToast(err instanceof Error ? err.message : 'Video kaydedilemedi; PNG indirebilirsin.');
           } finally {

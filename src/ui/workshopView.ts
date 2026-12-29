@@ -51,6 +51,7 @@ import {
   ICONS,
   showToast,
 } from './dom';
+import { downloadDataUrlPng, openVideoReadyModal } from './fileExport';
 import { openLegalModal } from './legalModal';
 import { type FloristMood } from './pixelFlorist';
 import { openShareModal } from './shareModal';
@@ -1779,31 +1780,29 @@ export class WorkshopView {
       floriographyHeadline: floriography.headline,
     });
     if (!dataUrl) return;
-    const a = document.createElement('a');
-    a.href = dataUrl;
-    a.download = `buki-${format}.png`;
-    a.click();
+    downloadDataUrlPng(dataUrl, `buki-${format}.png`);
     showToast(format === 'story' ? '9:16 Story PNG indirildi.' : 'Kare PNG indirildi.');
   }
 
   private async exportStoryVideo(onProgress?: (percent: number) => void): Promise<void> {
     if (this.recordingVideo) return;
     this.recordingVideo = true;
-    showToast('9:16 canlı Story videosu hazırlanıyor (~6 sn)...');
+    showToast('9:16 canlı Story videosu hazırlanıyor (~5 sn)...');
     try {
-      const { blob, extension } = await this.renderer.recordStoryVideo({
+      const { blob, extension, fps, durationSec } = await this.renderer.recordStoryVideo({
         note: this.note,
         recipientName: this.recipientName,
         senderName: this.senderName,
         onProgress,
       });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `buki-story.${extension}`;
-      a.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
-      showToast(`9:16 Story videosu (.${extension}) indirildi!`);
+      openVideoReadyModal({
+        blob,
+        filename: `buki-story.${extension}`,
+        extension,
+        fps,
+        durationSec,
+        title: this.recipientName ? `${this.recipientName} için Buki` : 'Buki — Solmayan Buket',
+      });
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Video kaydedilemedi; PNG indirebilirsin.');
     } finally {
