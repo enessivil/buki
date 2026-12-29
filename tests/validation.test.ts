@@ -52,7 +52,7 @@ describe('validation & sanitization', () => {
     expect(sanitizeText('a'.repeat(600), LIMITS.MAX_NOTE_LENGTH, true).length).toBe(
       LIMITS.MAX_NOTE_LENGTH,
     );
-    expect(sanitizeMonogram('  e&d! ')).toBe('E&');
+    expect(sanitizeMonogram('  e&a! ')).toBe('E&');
   });
 
   it('validates a full bouquet payload and rejects invalid species or empty bouquets', () => {
@@ -62,7 +62,7 @@ describe('validation & sanitization', () => {
         musicLink: 'https://youtu.be/dQw4w9WgXcQ',
       },
       note: 'Senin için solmayan çiçekler',
-      recipientName: 'Deniz',
+      recipientName: 'Asya Alizade',
       senderName: 'Enes',
     });
     expect(valid.ok).toBe(true);
@@ -119,7 +119,7 @@ describe('validation & sanitization', () => {
         },
       },
       note: 'Sürpriz!',
-      recipientName: 'Deniz',
+      recipientName: 'Asya Alizade',
       senderName: 'Enes',
     });
     expect(lockedValid.ok).toBe(true);
@@ -160,11 +160,11 @@ describe('validation & sanitization', () => {
     const reply = createReplyBouquetPayload({
       config: createDefaultBouquetConfig(12),
       note: 'Merhaba',
-      recipientName: 'Deniz',
+      recipientName: 'Asya Alizade',
       senderName: 'Enes',
     });
     expect(reply.recipientName).toBe('Enes');
-    expect(reply.senderName).toBe('Deniz');
+    expect(reply.senderName).toBe('Asya Alizade');
     expect(reply.config.flowers.length).toBeGreaterThanOrEqual(2);
   });
 });

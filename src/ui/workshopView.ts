@@ -1381,7 +1381,7 @@ export class WorkshopView {
       className: 'text-input',
       type: 'text',
       value: this.recipientName,
-      placeholder: 'Kime? (örn: Deniz)',
+      placeholder: 'Kime? (örn: Asya Alizade)',
       maxLength: LIMITS.MAX_NAME_LENGTH,
       onInput: (ev) => {
         this.recipientName = (ev.target as HTMLInputElement).value.slice(0, LIMITS.MAX_NAME_LENGTH);
@@ -1468,7 +1468,7 @@ export class WorkshopView {
       className: 'text-input',
       type: 'text',
       value: this.config.seal.monogram,
-      placeholder: 'Baş harf (örn: ED)',
+      placeholder: 'Baş harf (örn: EA)',
       maxLength: LIMITS.MAX_MONOGRAM_LENGTH,
       onInput: (ev) => {
         const inputEl = ev.target as HTMLInputElement;

@@ -14,7 +14,7 @@ describe('stateless URL-hash codec (v2 compact binary + v1 legacy)', () => {
         wrap: 'constellation',
         ribbonText: 'İyi ki varsın!',
         musicLink: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-        seal: { style: 'monogram', monogram: 'ED' },
+        seal: { style: 'monogram', monogram: 'EA' },
         lock: {
           mode: 'question',
           question: 'İlk kahve içtiğimiz yer?',
@@ -53,7 +53,7 @@ describe('stateless URL-hash codec (v2 compact binary + v1 legacy)', () => {
     expect(decoded?.config.ribbonText).toBe('İyi ki varsın!');
     expect(decoded?.config.theme).toBe('velvet');
     expect(decoded?.config.wrap).toBe('constellation');
-    expect(decoded?.config.seal).toEqual({ style: 'monogram', monogram: 'ED' });
+    expect(decoded?.config.seal).toEqual({ style: 'monogram', monogram: 'EA' });
     expect(decoded?.config.lock).toEqual(payload.config.lock);
     expect(decoded?.config.drawings).toHaveLength(1);
     expect(decoded?.config.drawings[0]?.points).toHaveLength(3);
@@ -70,12 +70,12 @@ describe('stateless URL-hash codec (v2 compact binary + v1 legacy)', () => {
         lock: { mode: 'time', unlockAt },
       },
       note: 'İyi ki varsın!',
-      recipientName: 'Deniz',
+      recipientName: 'Asya Alizade',
       senderName: 'Enes',
     };
 
     const token = await encodeBouquetPayload(payload);
-    expect(token.length).toBeLessThan(90);
+    expect(token.length).toBeLessThan(100);
 
     const decoded = await decodeBouquetPayload(token);
     expect(decoded).not.toBeNull();
@@ -87,7 +87,7 @@ describe('stateless URL-hash codec (v2 compact binary + v1 legacy)', () => {
     const payload: BouquetPayload = {
       config: createDefaultBouquetConfig(202604),
       note: 'Eski link testi',
-      recipientName: 'Deniz',
+      recipientName: 'Asya Alizade',
       senderName: 'Enes',
     };
     const jsonBytes = new TextEncoder().encode(JSON.stringify(payload));
