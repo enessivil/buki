@@ -79,10 +79,12 @@ export class BouquetRenderer {
   private projRad = new Float32Array(0);
   private projAlpha = new Float32Array(0);
   private projDepth = new Float32Array(0);
+  private pointActive = new Uint8Array(0);
   private quadCapacity = 0;
   private quadCoords = new Float32Array(0); // 8 floats per quad: ax,ay,bx,by,cx,cy,dx,dy
   private quadAlpha = new Float32Array(0);
   private quadDepth = new Float32Array(0);
+  private quadActive = new Uint8Array(0);
   private sortCapacity = 0;
   private bucketNext = new Int32Array(0);
   private readonly bucketHead = new Int32Array(128);
@@ -106,6 +108,7 @@ export class BouquetRenderer {
   private paused = false;
   private qualityStep = 1; // 1 = full quality, 2 = adaptive half-step if FPS drops
   private lowFpsStreak = 0;
+  private highFpsStreak = 0;
 
   private mode: InteractionMode = 'orbit';
   private brushColor: ColorKey = 'gold';
@@ -557,6 +560,7 @@ export class BouquetRenderer {
       this.projRad = new Float32Array(cap);
       this.projAlpha = new Float32Array(cap);
       this.projDepth = new Float32Array(cap);
+      this.pointActive = new Uint8Array(cap);
     }
     if (quadCount > this.quadCapacity) {
       const qCap = Math.max(quadCount, 2048);
@@ -564,6 +568,7 @@ export class BouquetRenderer {
       this.quadCoords = new Float32Array(qCap * 8);
       this.quadAlpha = new Float32Array(qCap);
       this.quadDepth = new Float32Array(qCap);
+      this.quadActive = new Uint8Array(qCap);
     }
     const total = pointCount + quadCount;
     if (total > this.sortCapacity) {
@@ -591,12 +596,20 @@ export class BouquetRenderer {
       this.lastTimestamp = now;
       const dt = clamp(rawDt, 0.001, 0.06);
 
-      // Adaptive performance guard for older mobile GPUs
+      // Adaptive performance guard with automatic quality recovery
       if (rawDt > 0.032) {
         this.lowFpsStreak += 1;
+        this.highFpsStreak = 0;
         if (this.lowFpsStreak > 20) this.qualityStep = 2;
       } else {
         this.lowFpsStreak = Math.max(0, this.lowFpsStreak - 1);
+        if (this.qualityStep > 1 && rawDt < 0.022) {
+          this.highFpsStreak += 1;
+          if (this.highFpsStreak > 45) {
+            this.qualityStep = 1;
+            this.highFpsStreak = 0;
+          }
+        }
       }
 
       this.elapsed += dt;
@@ -723,8 +736,10 @@ export class BouquetRenderer {
 
     let minDepth = Infinity;
     let maxDepth = -Infinity;
-    const pointActive = new Uint8Array(points.length);
-    const quadActive = new Uint8Array(quads.length);
+    const pointActive = this.pointActive;
+    const quadActive = this.quadActive;
+    pointActive.fill(0, 0, points.length);
+    quadActive.fill(0, 0, quads.length);
 
     for (let i = 0; i < points.length; i += qualityStep) {
       const pt = points[i]!;

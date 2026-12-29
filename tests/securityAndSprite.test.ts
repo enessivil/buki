@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { isAllowedMutatingOrigin } from '../functions/_lib/security';
+import {
+  getDailySalt,
+  isAllowedMutatingOrigin,
+  readBoundedUtf8Text,
+} from '../functions/_lib/security';
 import {
   decodeBouquetPayload,
   MAX_DECOMPRESSED_BYTES,
@@ -43,6 +47,31 @@ describe('security hardening, zip-bomb guard & pixel sprite integrity', () => {
       headers: { Origin: 'https://evil-attacker.example' },
     });
     expect(isAllowedMutatingOrigin(crossOriginReq)).toBe(false);
+  });
+
+  it('rotates rate-limit IP salt cleanly once per UTC day for all scopes', () => {
+    const morning = new Date('2026-12-29T08:15:00Z');
+    const night = new Date('2026-12-29T23:55:00Z');
+    const nextDay = new Date('2026-12-30T00:05:00Z');
+
+    expect(getDailySalt('sec', 'create', morning)).toBe(getDailySalt('sec', 'create', night));
+    expect(getDailySalt('sec', 'love', morning)).toBe(getDailySalt('sec', 'love', night));
+    expect(getDailySalt('sec', 'love', morning)).not.toBe(getDailySalt('sec', 'love', nextDay));
+    expect(getDailySalt('sec', 'create', morning)).not.toBe(getDailySalt('sec', 'love', morning));
+  });
+
+  it('enforces UTF-8 byte ceiling on streamed request bodies', async () => {
+    const okReq = new Request('https://buki.example/api/bouquet', {
+      method: 'POST',
+      body: JSON.stringify({ note: 'çiçek' }),
+    });
+    expect(await readBoundedUtf8Text(okReq, 64)).toBe('{"note":"çiçek"}');
+
+    const bigReq = new Request('https://buki.example/api/bouquet', {
+      method: 'POST',
+      body: 'ü'.repeat(40), // 80 UTF-8 bytes
+    });
+    expect(await readBoundedUtf8Text(bigReq, 64)).toBeNull();
   });
 
   it('keeps the procedural pixel-art florist grid strictly 24x24', () => {

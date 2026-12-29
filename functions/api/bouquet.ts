@@ -1,7 +1,7 @@
 import { validateBouquetPayload } from '../../src/shared/validation';
 import { generateShortId } from '../_lib/escape';
 import { checkAndIncrementRateLimit, pruneExpiredRateLimits } from '../_lib/rateLimit';
-import { isAllowedMutatingOrigin } from '../_lib/security';
+import { isAllowedMutatingOrigin, readBoundedUtf8Text } from '../_lib/security';
 import { verifyTurnstileIfConfigured } from '../_lib/turnstile';
 import { jsonResponse, type Env } from '../_lib/types';
 
@@ -22,8 +22,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return jsonResponse({ error: 'Buket verisi çok büyük.' }, 413);
   }
 
-  const rawText = await context.request.text();
-  if (rawText.length > MAX_BODY_BYTES) {
+  const rawText = await readBoundedUtf8Text(context.request, MAX_BODY_BYTES);
+  if (rawText === null) {
     return jsonResponse({ error: 'Buket verisi çok büyük.' }, 413);
   }
 

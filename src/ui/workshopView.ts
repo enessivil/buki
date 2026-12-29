@@ -32,6 +32,7 @@ import {
   hashSecretAnswer,
   parseMusicLink,
   sanitizeMonogram,
+  validateBouquetPayload,
 } from '../shared/validation';
 import {
   buildWizardBouquet,
@@ -869,9 +870,12 @@ export class WorkshopView {
                 seed: Math.floor(Math.random() * 9_000_000) + 1000,
               };
               const isDefaultOrRecipeNote =
-                !this.note.trim() || BOUQUET_RECIPES.some((r) => r.sampleNote === this.note);
+                !this.note.trim() ||
+                this.note === this.lastAutoNote ||
+                BOUQUET_RECIPES.some((r) => r.sampleNote === this.note);
               if (isDefaultOrRecipeNote) {
                 this.note = recipe.sampleNote;
+                this.lastAutoNote = recipe.sampleNote;
               }
               this.syncEngine();
               this.renderer.replayGrowth(0.45);
@@ -1407,7 +1411,7 @@ export class WorkshopView {
         ribbonNoteInput.value = '';
         ribbonNoteCount.textContent = `0/${LIMITS.MAX_RIBBON_TEXT}`;
         clearRibbonBtn.style.display = 'none';
-        this.syncEngine(false);
+        this.syncEngine();
       },
     });
     clearRibbonBtn.style.display = this.config.ribbonText.trim() ? '' : 'none';
@@ -1423,7 +1427,7 @@ export class WorkshopView {
         this.config = { ...this.config, ribbonText: val };
         ribbonNoteCount.textContent = `${val.length}/${LIMITS.MAX_RIBBON_TEXT}`;
         clearRibbonBtn.style.display = val.trim() ? '' : 'none';
-        this.syncEngine(false);
+        this.syncEngine();
       },
     });
     this.ribbonNoteInputEl = ribbonNoteInput;
@@ -1584,7 +1588,7 @@ export class WorkshopView {
         const ready = Boolean(lock?.mode === 'question' && lock.question?.trim() && lock.answerHash);
         lockStatusEl.className = `input-hint ${ready ? 'is-ok' : ''}`;
         lockStatusEl.textContent = ready
-          ? 'Gizli soru kilidi aktif (cevap şifreli saklanır, büyük/küçük harf fark etmez).'
+          ? 'Gizli soru kilidi aktif (cevap özetlenerek saklanır, büyük/küçük harf fark etmez).'
           : 'Hem soru hem cevap girerek sürpriz kilidini etkinleştir.';
       };
       const updateQuestionLock = (patch: Partial<BouquetLock>): void => {
@@ -1855,13 +1859,17 @@ function loadDraft(): BouquetPayload {
     const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<BouquetPayload>;
-      if (parsed.config && Array.isArray(parsed.config.flowers) && parsed.config.flowers.length > 0) {
-        return {
+      if (parsed && typeof parsed === 'object' && parsed.config && typeof parsed.config === 'object') {
+        const merged = {
           config: { ...createDefaultBouquetConfig(), ...parsed.config },
           note: typeof parsed.note === 'string' ? parsed.note : '',
           recipientName: typeof parsed.recipientName === 'string' ? parsed.recipientName : '',
           senderName: typeof parsed.senderName === 'string' ? parsed.senderName : '',
         };
+        const validated = validateBouquetPayload(merged);
+        if (validated.ok) {
+          return validated.data;
+        }
       }
     }
   } catch {

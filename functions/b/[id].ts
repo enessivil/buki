@@ -1,5 +1,4 @@
 import { isValidBouquetId } from '../../src/shared/validation';
-import { escapeHtml } from '../_lib/escape';
 import type { Env } from '../_lib/types';
 
 interface BouquetMetaRow {
@@ -42,27 +41,31 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }
   }
 
-  const escapedTitle = escapeHtml(title);
-  const escapedDesc = escapeHtml(description);
-  const canonicalUrl = escapeHtml(url.toString());
-  const ogImageUrl = escapeHtml(`${url.origin}/og-surprise.svg`);
+  const canonicalUrl = url.toString();
+  const ogImageUrl = `${url.origin}/og-image.png`;
 
   const assetResponse = await context.env.ASSETS.fetch(new Request(new URL('/', url.origin)));
 
+  // HTMLRewriter automatically escapes plain text in setInnerContent() and setAttribute()
   return new HTMLRewriter()
     .on('title', {
       element(el) {
-        el.setInnerContent(escapedTitle, { html: true });
+        el.setInnerContent(title);
+      },
+    })
+    .on('meta[property="og:url"]', {
+      element(el) {
+        el.setAttribute('content', canonicalUrl);
       },
     })
     .on('meta[property="og:title"]', {
       element(el) {
-        el.setAttribute('content', escapedTitle);
+        el.setAttribute('content', title);
       },
     })
     .on('meta[property="og:description"]', {
       element(el) {
-        el.setAttribute('content', escapedDesc);
+        el.setAttribute('content', description);
       },
     })
     .on('meta[property="og:image"]', {
@@ -72,17 +75,17 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     })
     .on('meta[name="twitter:title"]', {
       element(el) {
-        el.setAttribute('content', escapedTitle);
+        el.setAttribute('content', title);
       },
     })
     .on('meta[name="twitter:description"]', {
       element(el) {
-        el.setAttribute('content', escapedDesc);
+        el.setAttribute('content', description);
       },
     })
-    .on('head', {
+    .on('meta[name="twitter:image"]', {
       element(el) {
-        el.append(`<meta property="og:url" content="${canonicalUrl}" />`, { html: true });
+        el.setAttribute('content', ogImageUrl);
       },
     })
     .transform(assetResponse);

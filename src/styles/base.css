@@ -306,7 +306,7 @@ textarea:focus-visible {
 
 .toast {
   position: fixed;
-  top: max(18px, env(safe-area-inset-top));
+  top: max(62px, calc(env(safe-area-inset-top) + 48px));
   left: 50%;
   transform: translateX(-50%) translateY(-16px) scale(0.96);
   z-index: 95;

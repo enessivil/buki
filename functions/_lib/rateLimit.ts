@@ -1,3 +1,5 @@
+import { getDailySalt } from './security';
+
 const SCOPE_LIMITS = {
   create: 15,
   love: 30,
@@ -40,9 +42,10 @@ export async function checkAndIncrementRateLimit(
   scope: RateLimitScope = 'create',
 ): Promise<RateLimitResult> {
   const maxAllowed = SCOPE_LIMITS[scope];
+  const now = new Date();
   const ip = request.headers.get('CF-Connecting-IP') ?? 'local-dev';
-  const windowKey = `${scope}:${getHourlyWindowKey()}`;
-  const salt = `${saltSecret ?? 'buki-window-salt'}-${windowKey.slice(0, 17)}`;
+  const windowKey = `${scope}:${getHourlyWindowKey(now)}`;
+  const salt = getDailySalt(saltSecret, scope, now);
   const ipHash = await hashIp(ip, salt);
 
   const row = await db
